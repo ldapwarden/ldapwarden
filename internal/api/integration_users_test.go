@@ -5,6 +5,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/ldapwarden/ldapwarden/internal/ldap"
@@ -291,5 +292,33 @@ func TestIntegration_Users_ReadonlyCannotWrite(t *testing.T) {
 	}, viewerToken)
 	if resp.StatusCode != http.StatusForbidden {
 		t.Errorf("status=%d, want 403", resp.StatusCode)
+	}
+}
+
+// A deployment that does not manage shadowAccount does not get it on every new
+// account: the configured classes decide, not a default baked into the client.
+func TestIntegration_Users_CreateHonoursConfiguredClasses(t *testing.T) {
+	for _, tc := range []struct {
+		objects    string
+		wantShadow bool
+	}{
+		{"inetOrgPerson,posixAccount,ldapPublicKey", false},
+		{"inetOrgPerson,posixAccount,ldapPublicKey,shadowAccount", true},
+	} {
+		t.Run(tc.objects, func(t *testing.T) {
+			t.Setenv("LDAPWARDEN_USERS_OBJECTS", tc.objects)
+			env := setupTestServer(t)
+			token := loginAs(t, env, "admin", "admin123").Token
+			user := createTestUser(t, env, token)
+			hasShadow := false
+			for _, oc := range user.ObjectClasses {
+				if strings.EqualFold(oc, "shadowAccount") {
+					hasShadow = true
+				}
+			}
+			if hasShadow != tc.wantShadow {
+				t.Errorf("objectClasses = %v, want shadowAccount %v", user.ObjectClasses, tc.wantShadow)
+			}
+		})
 	}
 }

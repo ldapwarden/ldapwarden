@@ -99,6 +99,9 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 			resp.Results = append(resp.Results, importFailed(res, "audit unavailable; row skipped"))
 			continue
 		}
+		if len(row.ObjectClasses) == 0 {
+			row.ObjectClasses = ldap.NewUserObjectClasses(s.config.App.UsersObjects)
+		}
 		if _, err := s.ldapClient.CreateUser(row); err != nil {
 			resp.Failed++
 			resp.Results = append(resp.Results, importFailed(res, importErrorMessage(err)))

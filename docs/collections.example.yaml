@@ -6,8 +6,11 @@
 #                services, hosts (as many as needed)
 # label          what the navigation shows (defaults per kind)
 # base           relative to LDAP_BASE_DN, like the LDAP_*_OU settings
-# objectClasses  what an entry is created with; for people and groups, also
-#                which sections the detail page shows (defaults per kind)
+# objectClasses  for people and groups, which sections the detail page shows;
+#                for the other kinds, what an entry is created with (defaults
+#                per kind). A new person gets inetOrgPerson + posixAccount, plus
+#                shadowAccount only when listed here; ldapPublicKey and
+#                sambaSamAccount are added when their first value is written.
 #
 # JSON is valid YAML, so a .json file works too. Setting this file together
 # with LDAPWARDEN_MODULES, LDAPWARDEN_*_OBJECTS or an LDAP_*_OU setting is

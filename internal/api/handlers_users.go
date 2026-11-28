@@ -152,6 +152,9 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(req.ObjectClasses) == 0 {
+		req.ObjectClasses = ldap.NewUserObjectClasses(s.config.App.UsersObjects)
+	}
 	user, err := s.ldapClient.CreateUser(req)
 	if err != nil {
 		writeServerError(w, r, "create user", err)

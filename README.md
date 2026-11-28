@@ -381,7 +381,16 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 - `inetOrgPerson` — Identity tab (name, email, phone, etc.)
 - `posixAccount` — POSIX tab (UID, GID, shell, home directory)
 - `ldapPublicKey` — SSH Keys tab
+- `shadowAccount` — Shadow tab (Unix password aging read by PAM/SSSD). New
+  accounts get the class only when it is listed here; leave it out and neither
+  the tab nor the class appears on accounts created from then on (existing
+  entries keep theirs)
 - `sambaSamAccount` — Samba tab (Windows/Samba integration)
+
+New accounts are created with `inetOrgPerson` and `posixAccount`, plus
+`shadowAccount` when listed. `ldapPublicKey` and `sambaSamAccount` are added
+when their first value is written, since the creation form does not collect
+what they require.
 
 **`LDAPWARDEN_GROUPS_OBJECTS`** controls which group attribute tabs appear:
 - `posixGroup` — Standard POSIX group attributes
