@@ -45,6 +45,7 @@ const RESOURCE_TYPE_OPTIONS = [
   { value: 'netgroup', label: 'Netgroup' },
   { value: 'schema', label: 'Schema' },
   { value: 'directory', label: 'Directory' },
+  { value: 'session', label: 'Session' },
 ]
 
 const ACTION_OPTIONS = [
@@ -84,6 +85,9 @@ const ACTION_OPTIONS = [
   { value: 'policy.selftest', label: 'policy.selftest' },
   // An LDIF download: not a change, but it hands over every password hash.
   { value: 'directory.export', label: 'directory.export' },
+  // A view of the password report, which lists the accounts with weak hashes.
+  { value: 'report.passwords', label: 'report.passwords' },
+  { value: 'session.revoke', label: 'session.revoke' },
 ]
 
 // AuditSearch is the view state kept in the URL, so a filtered slice of the log

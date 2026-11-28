@@ -1,49 +1,67 @@
-import { useMemo } from 'react'
+import { useDeferredValue, useEffect, useState } from 'react'
+import { estimateStrength, type StrengthResult } from '@/lib/password-strength'
+
+const LEVELS = [
+  { label: 'Very weak', bar: 'bg-destructive', text: 'text-destructive' },
+  { label: 'Weak', bar: 'bg-destructive', text: 'text-destructive' },
+  { label: 'Fair', bar: 'bg-warning', text: 'text-warning' },
+  { label: 'Strong', bar: 'bg-success', text: 'text-success' },
+  { label: 'Very strong', bar: 'bg-success', text: 'text-success' },
+] as const
 
 /**
- * A password strength meter (6 segments + label) shared by every form that
- * collects a new password. Renders nothing when `password` is empty.
+ * A strength meter for a new password, shared by every form that collects one.
+ * Renders nothing while the field is empty.
+ *
+ * Advice, not a rule: the directory enforces only what its password policy says
+ * (PasswordRequirements shows that). This estimates how long the password would
+ * resist someone guessing it — see lib/password-strength.ts.
  */
-export function PasswordStrength({ password }: { password: string }) {
-  const strength = useMemo(() => {
-    let score = 0
-    if (password.length >= 8) score++
-    if (password.length >= 12) score++
-    if (/[a-z]/.test(password)) score++
-    if (/[A-Z]/.test(password)) score++
-    if (/[0-9]/.test(password)) score++
-    if (/[^a-zA-Z0-9]/.test(password)) score++
+export function PasswordStrength({ password, userInputs }: { password: string; userInputs?: (string | undefined)[] }) {
+  // Deferred: the estimate runs on every keystroke, and typing must not wait on it.
+  const deferred = useDeferredValue(password)
+  const [result, setResult] = useState<{ password: string; strength: StrengthResult } | null>(null)
+  const inputsKey = (userInputs ?? []).filter(Boolean).join('\u0000')
 
-    if (score <= 2) return { score, label: 'Weak', color: 'bg-destructive' }
-    if (score <= 4) return { score, label: 'Medium', color: 'bg-warning' }
-    return { score, label: 'Strong', color: 'bg-success' }
-  }, [password])
+  useEffect(() => {
+    if (!deferred) return
+    let cancelled = false
+    estimateStrength(deferred, inputsKey ? inputsKey.split('\u0000') : [])
+      .then((strength) => {
+        if (!cancelled) setResult({ password: deferred, strength })
+      })
+      .catch(() => {
+        // The dictionaries failed to load (offline, a deploy replaced the
+        // chunk). No meter is better than a wrong one.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [deferred, inputsKey])
 
   if (!password) return null
+  // Until the first estimate arrives, an empty bar rather than the previous
+  // password's verdict.
+  const strength = result && result.password === deferred ? result.strength : null
+  const level = strength ? LEVELS[strength.score] : null
+  const advice = strength?.feedback.warning || strength?.feedback.suggestions[0]
 
   return (
-    <div className="space-y-1">
-      <div className="flex gap-1">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
+    <div className="space-y-1" aria-live="polite">
+      <div className="flex gap-1" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className={`h-1 flex-1 rounded ${
-              i <= strength.score ? strength.color : 'bg-muted'
-            }`}
+            className={`h-1 flex-1 rounded ${level && strength && i <= strength.score ? level.bar : 'bg-muted'}`}
           />
         ))}
       </div>
-      <p
-        className={`text-xs ${
-          strength.score <= 2
-            ? 'text-destructive'
-            : strength.score <= 4
-              ? 'text-warning'
-              : 'text-success'
-        }`}
-      >
-        Password strength: {strength.label}
-      </p>
+      {level && (
+        <p className={`text-xs ${level.text}`}>
+          Password strength: {level.label}
+          {advice && <span className="text-muted-foreground"> — {advice}</span>}
+        </p>
+      )}
     </div>
   )
 }

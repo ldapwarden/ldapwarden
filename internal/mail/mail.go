@@ -1182,3 +1182,28 @@ const lockoutDigestTemplate = `<!DOCTYPE html>
     </div>
 </body>
 </html>`
+
+// ErrMailNotConfigured is returned by SendTestEmail when MAIL_HOST is empty.
+// Every other send treats that as "notifications are off" and returns nil; a
+// test that reported success without sending anything would defeat its purpose.
+var ErrMailNotConfigured = errors.New("mail is not configured (MAIL_HOST is empty)")
+
+// Configured reports whether a mail server is set, i.e. whether notifications
+// are sent at all.
+func (m *Mailer) Configured() bool {
+	return m.config.Host != ""
+}
+
+// SendTestEmail sends a short message to prove the SMTP settings work, from the
+// admin page. Unlike the notification senders it fails when mail is off.
+func (m *Mailer) SendTestEmail(to, requestedBy string) error {
+	if !m.Configured() {
+		return ErrMailNotConfigured
+	}
+	subject := fmt.Sprintf("Test message - %s", m.organization)
+	body := fmt.Sprintf(
+		"<p>This is a test message from LDAP Warden (%s), sent at the request of %s.</p>"+
+			"<p>If you are reading it, notifications reach this address.</p>",
+		template.HTMLEscapeString(m.organization), template.HTMLEscapeString(requestedBy))
+	return m.sendEmail(to, subject, body)
+}

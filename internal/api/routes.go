@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -31,6 +32,8 @@ type Server struct {
 	passwordReset  *passwordreset.Service
 	scheduler      *scheduler.Scheduler
 	trustedProxies []*net.IPNet
+	// startedAt is when this process began serving, for the admin health page.
+	startedAt time.Time
 }
 
 func NewServer(
@@ -54,6 +57,7 @@ func NewServer(
 		passwordReset:  passwordResetService,
 		scheduler:      sched,
 		trustedProxies: trustedProxies,
+		startedAt:      time.Now(),
 	}
 
 	s.router = s.setupRoutes()
@@ -235,6 +239,16 @@ func (s *Server) setupRoutes() chi.Router {
 				// permission of its own: permissions are fixed in a session at login,
 				// so a new one would 403 every admin until they signed in again.
 				r.With(s.requirePermission(rbac.PermSettingsWrite)).Get("/export", s.handleExportLDIF)
+
+				// The admin overview and its reports. The password report is audited
+				// before it runs; see handleGetPasswordReport.
+				r.With(s.requirePermission(rbac.PermSettingsRead)).Get("/attention", s.handleGetAttention)
+				r.With(s.requirePermission(rbac.PermSettingsRead)).Get("/health", s.handleGetAdminHealth)
+				r.With(s.requirePermission(rbac.PermSettingsRead)).Get("/reports/passwords", s.handleGetPasswordReport)
+				r.With(s.requirePermission(rbac.PermSettingsRead)).Get("/reports/hygiene", s.handleGetDirectoryHygiene)
+				r.With(s.requirePermission(rbac.PermSettingsRead)).Get("/sessions", s.handleListSessions)
+				r.With(s.requirePermission(rbac.PermSettingsWrite)).Delete("/sessions/{id}", s.handleRevokeSession)
+				r.With(s.requirePermission(rbac.PermSettingsWrite)).Post("/mail/test", s.handleSendTestMail)
 
 				// Scheduled tasks management
 				r.Route("/scheduled-tasks", func(r chi.Router) {

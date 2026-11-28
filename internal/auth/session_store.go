@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -99,6 +100,54 @@ func (s *PostgresSessionStore) DeleteByUserDNExcept(ctx context.Context, userDN,
 		return fmt.Errorf("delete other user sessions: %w", err)
 	}
 	return nil
+}
+
+// ActiveSession is a live session as the admin page lists it.
+//
+// ID is the token hash, the table's key. Showing it is safe: it is a SHA-256 of
+// a 256-bit random token, so it cannot be turned back into a cookie, and it is
+// what the revocation needs.
+type ActiveSession struct {
+	ID        string    `json:"id"`
+	UserDN    string    `json:"userDn"`
+	UserUID   string    `json:"userUid"`
+	Display   string    `json:"displayName"`
+	RoleName  string    `json:"roleName"`
+	CreatedAt time.Time `json:"createdAt"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// List returns every live session, newest first. Sessions number in the dozens
+// for an admin tool, so there is no paging.
+func (s *PostgresSessionStore) List(ctx context.Context) ([]ActiveSession, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT token_hash, user_dn, data, created_at, expires_at FROM sessions
+		WHERE expires_at > NOW()
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	defer rows.Close()
+
+	out := []ActiveSession{}
+	for rows.Next() {
+		var (
+			a    ActiveSession
+			data []byte
+		)
+		if err := rows.Scan(&a.ID, &a.UserDN, &data, &a.CreatedAt, &a.ExpiresAt); err != nil {
+			return nil, fmt.Errorf("scan session: %w", err)
+		}
+		var session Session
+		if err := json.Unmarshal(data, &session); err == nil {
+			a.UserUID = session.UserUID
+			a.Display = session.DisplayName
+			a.RoleName = session.RoleName
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // DeleteExpired purges the rows past their expiry and reports how many went.

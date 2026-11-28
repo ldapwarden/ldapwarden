@@ -78,6 +78,12 @@ parameters the list endpoints accept.
 - `POST /api/admin/policy-selftest` - Prove whether ppolicy is enforced (writes a throwaway entry)
 - `POST /api/admin/scheduled-tasks/lockout-scan/trigger` - Run the lockout scan now
 - `GET /api/admin/scheduled-tasks/health` - Per configured task: last run, next run, and `overdue` when a scheduled run was missed
+- `GET /api/admin/attention` - Cheap checks behind the navbar's admin dot (codes; the UI owns the sentences)
+- `GET /api/admin/health` - Versions, uptime, dependency latencies, process figures
+- `GET /api/admin/reports/passwords` - How passwords are stored (schemes, cleartext, weak/NT hashes, age); audited before it runs
+- `GET /api/admin/reports/hygiene` - Duplicate POSIX numbers and references (memberUid, sudoUser, netgroups) naming nobody
+- `GET/DELETE /api/admin/sessions` - Live sessions; revoke someone else's
+- `POST /api/admin/mail/test` - Test message to the caller's own address
 - `POST/DELETE /api/groups/:dn/members` - Group membership
 - `GET/POST/PUT/DELETE /api/netgroups` - Netgroup CRUD; list takes `search`, `sort`, `order`, `limit`, `offset`
 - `POST /api/netgroups/import` - Bulk create; triples arrive as `"(host,user,domain)"` text and are parsed server-side
@@ -216,6 +222,13 @@ MVP implemented with:
   lock it sets or lifts. Never filter on `reqAuthzID == LDAP_BIND_DN`: it hides
   the writes the feature exists to show. `noSuchObject` at `LDAP_ACCESSLOG_BASE` is
   either "no overlay" or "an ACL hides it" — slapd says the same for both.
+- **A password's strength is not in the directory.** Only its hash is, so
+  `passwordHashes` and the password report grade the *storage* (`ClassifyPasswordHash`
+  in `internal/ldap/password_hash.go`), never the password — and never return the
+  value. A value without a `{SCHEME}` prefix is cleartext, whatever it looks like.
+  The strength of a *new* password is estimated client-side by zxcvbn
+  (`lib/password-strength.ts`), as advice: the directory enforces only its policy.
+  A weak hash is replaced only when the password next changes.
 - **An LDIF export of `*` is not a backup.** `pwdAccountLockedTime`, `pwdEndTime`
   and `pwdPolicySubentry` are operational, so a restore from it unlocks every
   account. `ExportLDIF` asks for them by name; the NO-USER-MODIFICATION ones
@@ -253,6 +266,10 @@ MVP implemented with:
   The routes enforce the same: each section route's `beforeLoad` calls
   `requireModule()` and checks that permission, and `make test-e2e` fails when the
   UI offers something the API refuses, or hides something it allows.
+- **The admin area is the navbar's cog icon** (`AdminLink`, with a dot for warnings
+  from `/api/admin/attention`) and a main-menu entry below md — not an account-menu
+  entry. Its pages live under `routes/admin/` and inherit the guard and sidebar of
+  `routes/admin.tsx`. The theme is chosen in the account menu (`ThemeSwitch`).
 - A detail form ends in `<FormActions>`: Save is disabled until the form is dirty
   (the value `useSyncedForm` already returns for the unsaved-changes guard), and
   Discard puts the stored values back. An action that cannot be walked back —

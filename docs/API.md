@@ -254,6 +254,25 @@ curl "http://localhost:8000/api/users/$ENCODED_DN" \
   -b cookies.txt
 ```
 
+The answer describes how the password is stored, never the value:
+
+```json
+{
+  "hasPassword": true,
+  "passwordHashes": [{ "scheme": "SSHA", "algorithm": "Salted SHA-1", "strength": "weak" }],
+  "hasNtHash": false
+}
+```
+
+- `passwordHashes` has one item per `userPassword` value (the attribute is
+  multi-valued, and a bind succeeds against any of them). `strength` is
+  `cleartext` (no `{SCHEME}` prefix), `weak` (MD5, SHA-1, single-round SHA-2, DES
+  or MD5 crypt), `strong` (bcrypt, sha-crypt, yescrypt, PBKDF2, Argon2),
+  `external` (`{SASL}`, `{K5KEY}`) or `unknown`. It grades the *storage*: the
+  strength of a password cannot be read back from its hash.
+- `hasNtHash` reports a `sambaNTPassword` or `sambaLMPassword`, which is as good as
+  the password to anyone who reads it (pass-the-hash).
+
 ### Create User
 
 ```http
@@ -1771,6 +1790,117 @@ directory holds no entry at the base.
 ```bash
 curl -b cookies.txt -OJ 'http://localhost:8000/api/admin/export?scope=sub'
 ```
+
+### What needs attention
+
+```http
+GET /api/admin/attention
+```
+
+**Required permission:** `settings:read`
+
+The cheap checks behind the dot on the navbar's admin icon, polled by the UI:
+nothing here scans the directory.
+
+```json
+{ "data": [{ "code": "task.overdue", "severity": "warning", "params": { "task": "lockouts_scan" } }] }
+```
+
+`severity` is `critical`, `warning` or `info`; only the first two light the dot.
+Codes: `database.unreachable`, `directory.unreachable`, `policy.not_enforced`,
+`policy.unknown`, `policy.default_dn_unset`, `ldap.cleartext` (an `ldap://` URL to a
+non-loopback host without StartTLS), `ldap.tls_skip_verify`, `app.dev_mode`,
+`mail.disabled`, `task.overdue`, `task.failed`. The UI owns the sentences
+(`web/src/lib/attention.ts`).
+
+### Health
+
+```http
+GET /api/admin/health
+```
+
+**Required permission:** `settings:read`
+
+`/readyz` with what an anonymous probe must not get: build version, Go version,
+start time and uptime, each dependency's latency (and error), process figures
+(goroutines, heap, GC cycles) and the number of live sessions.
+
+### Password report
+
+```http
+GET /api/admin/reports/passwords?maxAgeDays=365
+```
+
+**Required permission:** `settings:read`. Recorded in the audit log as
+`report.passwords` *before* it runs — the answer lists the accounts easiest to break
+into — and refused when the audit log is unavailable.
+
+Scans every account under the user base (paged, so it is not cut at the server's
+size limit) and returns:
+
+- `accounts`, `withPassword` — zero `withPassword` with accounts present usually
+  means an ACL hides `userPassword` from the bind identity;
+- `schemes` — every `userPassword` value counted by scheme and algorithm, weakest
+  first;
+- `findings` — `cleartext`, `weak_hash`, `nt_hash`, `grace_logins`, `stale` (older
+  than `maxAgeDays`, 1–3650, default 365), `unknown_hash`, `must_change`,
+  `no_change_date` (no `pwdChangedTime`), `no_password`. Each lists up to 200
+  accounts with an exact `count` and `truncated`.
+
+No hash value is ever returned.
+
+### Directory hygiene
+
+```http
+GET /api/admin/reports/hygiene
+```
+
+**Required permission:** `settings:read`
+
+Cross-checks the references the directory does not keep consistent itself. Names
+are compared case-insensitively.
+
+| Code | Severity | What |
+|------|----------|------|
+| `duplicate_uid_number` | critical | Accounts sharing a `uidNumber` |
+| `dangling_sudo_user` | warning | `sudoUser` naming no account (`ALL`, `#uid`, `%#gid`, `%:group` are skipped) |
+| `dangling_member_uid` | warning | `memberUid` naming no account |
+| `dangling_sudo_group` | warning | `%group` in `sudoUser` naming no group |
+| `dangling_sudo_netgroup` | warning | `+netgroup` in `sudoUser`/`sudoHost` naming no netgroup |
+| `netgroup_wrong_side` | warning | A netgroup of hosts in `sudoUser`, or of users in `sudoHost` |
+| `dangling_netgroup_member` | warning | `memberNisNetgroup` naming no netgroup |
+| `duplicate_gid_number` | warning | Groups sharing a `gidNumber` |
+| `missing_primary_group` | info | An account's `gidNumber` matching no group |
+
+Sudo and netgroup checks run only when those modules are enabled (and the
+directory declares `nisNetgroup`). A collection whose base is missing is listed
+in `skipped` and its checks left out, rather than failing the whole report.
+
+### Sessions
+
+```http
+GET    /api/admin/sessions
+DELETE /api/admin/sessions/{id}
+```
+
+**Required permission:** `settings:read` to list, `settings:write` to revoke.
+
+Lists live sessions, newest first, each with `current` set on the caller's own.
+`id` is the stored token hash — not usable as a cookie. Revoking is audited as
+`session.revoke`; the caller's own session is refused (`400`: sign out instead),
+an unknown or expired one is `404`.
+
+### Send a test message
+
+```http
+POST /api/admin/mail/test
+```
+
+**Required permission:** `settings:write`
+
+Sends a test message to the caller's own `mail`. `400` when the account has none,
+`409` when `MAIL_HOST` is empty (every notification silently does nothing then),
+`502` with the SMTP error when sending fails.
 
 ---
 

@@ -19,6 +19,17 @@ const SUBPAGES: Record<string, string> = {
   import: 'Import',
 }
 
+// The admin area's pages, which are named rather than DNs.
+const ADMIN_PAGES: Record<string, string> = {
+  passwords: 'Password report',
+  hygiene: 'Directory hygiene',
+  sessions: 'Sessions',
+  directory: 'Enforcement & export',
+  health: 'Health',
+  tasks: 'Scheduled tasks',
+  configuration: 'Configuration',
+}
+
 /**
  * The browser-tab title for a path: the section, and on a detail page the
  * entry's name, so a row of tabs reads "jdoe · Users" rather than six
@@ -33,7 +44,7 @@ export function pageTitle(pathname: string): string {
   const section = seg ? SECTIONS[seg] : undefined
   if (!section) return APP_NAME
   if (!sub) return `${section} · ${APP_NAME}`
-  const name = SUBPAGES[sub] ?? rdnValue(sub)
+  const name = (seg === 'admin' ? ADMIN_PAGES[sub] : undefined) ?? SUBPAGES[sub] ?? rdnValue(sub)
   return name ? `${name} · ${section} · ${APP_NAME}` : `${section} · ${APP_NAME}`
 }
 

@@ -13,6 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuditLogsRouteImport } from './routes/audit-logs'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminConfigurationRouteImport } from './routes/admin/configuration'
+import { Route as AdminDirectoryRouteImport } from './routes/admin/directory'
+import { Route as AdminHealthRouteImport } from './routes/admin/health'
+import { Route as AdminHygieneRouteImport } from './routes/admin/hygiene'
+import { Route as AdminPasswordsRouteImport } from './routes/admin/passwords'
+import { Route as AdminSessionsRouteImport } from './routes/admin/sessions'
+import { Route as AdminTasksRouteImport } from './routes/admin/tasks'
 import { Route as GroupsIndexRouteImport } from './routes/groups/index'
 import { Route as GroupsDnRouteImport } from './routes/groups/$dn'
 import { Route as GroupsImportRouteImport } from './routes/groups/import'
@@ -52,6 +60,46 @@ const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminConfigurationRoute = AdminConfigurationRouteImport.update({
+  id: '/configuration',
+  path: '/configuration',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDirectoryRoute = AdminDirectoryRouteImport.update({
+  id: '/directory',
+  path: '/directory',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHealthRoute = AdminHealthRouteImport.update({
+  id: '/health',
+  path: '/health',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHygieneRoute = AdminHygieneRouteImport.update({
+  id: '/hygiene',
+  path: '/hygiene',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPasswordsRoute = AdminPasswordsRouteImport.update({
+  id: '/passwords',
+  path: '/passwords',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSessionsRoute = AdminSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTasksRoute = AdminTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AdminRoute,
 } as any)
 const GroupsIndexRoute = GroupsIndexRouteImport.update({
   id: '/groups/',
@@ -151,9 +199,16 @@ const UsersNewRoute = UsersNewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/configuration': typeof AdminConfigurationRoute
+  '/admin/directory': typeof AdminDirectoryRoute
+  '/admin/health': typeof AdminHealthRoute
+  '/admin/hygiene': typeof AdminHygieneRoute
+  '/admin/passwords': typeof AdminPasswordsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/groups/$dn': typeof GroupsDnRoute
   '/groups/import': typeof GroupsImportRoute
   '/groups/new': typeof GroupsNewRoute
@@ -168,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/users/$dn': typeof UsersDnRoute
   '/users/import': typeof UsersImportRoute
   '/users/new': typeof UsersNewRoute
+  '/admin/': typeof AdminIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/netgroups/': typeof NetgroupsIndexRoute
   '/password-policies/': typeof PasswordPoliciesIndexRoute
@@ -176,9 +232,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/configuration': typeof AdminConfigurationRoute
+  '/admin/directory': typeof AdminDirectoryRoute
+  '/admin/health': typeof AdminHealthRoute
+  '/admin/hygiene': typeof AdminHygieneRoute
+  '/admin/passwords': typeof AdminPasswordsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/groups/$dn': typeof GroupsDnRoute
   '/groups/import': typeof GroupsImportRoute
   '/groups/new': typeof GroupsNewRoute
@@ -193,6 +255,7 @@ export interface FileRoutesByTo {
   '/users/$dn': typeof UsersDnRoute
   '/users/import': typeof UsersImportRoute
   '/users/new': typeof UsersNewRoute
+  '/admin': typeof AdminIndexRoute
   '/groups': typeof GroupsIndexRoute
   '/netgroups': typeof NetgroupsIndexRoute
   '/password-policies': typeof PasswordPoliciesIndexRoute
@@ -202,9 +265,16 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/configuration': typeof AdminConfigurationRoute
+  '/admin/directory': typeof AdminDirectoryRoute
+  '/admin/health': typeof AdminHealthRoute
+  '/admin/hygiene': typeof AdminHygieneRoute
+  '/admin/passwords': typeof AdminPasswordsRoute
+  '/admin/sessions': typeof AdminSessionsRoute
+  '/admin/tasks': typeof AdminTasksRoute
   '/groups/$dn': typeof GroupsDnRoute
   '/groups/import': typeof GroupsImportRoute
   '/groups/new': typeof GroupsNewRoute
@@ -219,6 +289,7 @@ export interface FileRoutesById {
   '/users/$dn': typeof UsersDnRoute
   '/users/import': typeof UsersImportRoute
   '/users/new': typeof UsersNewRoute
+  '/admin/': typeof AdminIndexRoute
   '/groups/': typeof GroupsIndexRoute
   '/netgroups/': typeof NetgroupsIndexRoute
   '/password-policies/': typeof PasswordPoliciesIndexRoute
@@ -232,6 +303,13 @@ export interface FileRouteTypes {
     | '/admin'
     | '/audit-logs'
     | '/login'
+    | '/admin/configuration'
+    | '/admin/directory'
+    | '/admin/health'
+    | '/admin/hygiene'
+    | '/admin/passwords'
+    | '/admin/sessions'
+    | '/admin/tasks'
     | '/groups/$dn'
     | '/groups/import'
     | '/groups/new'
@@ -246,6 +324,7 @@ export interface FileRouteTypes {
     | '/users/$dn'
     | '/users/import'
     | '/users/new'
+    | '/admin/'
     | '/groups/'
     | '/netgroups/'
     | '/password-policies/'
@@ -254,9 +333,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/audit-logs'
     | '/login'
+    | '/admin/configuration'
+    | '/admin/directory'
+    | '/admin/health'
+    | '/admin/hygiene'
+    | '/admin/passwords'
+    | '/admin/sessions'
+    | '/admin/tasks'
     | '/groups/$dn'
     | '/groups/import'
     | '/groups/new'
@@ -271,6 +356,7 @@ export interface FileRouteTypes {
     | '/users/$dn'
     | '/users/import'
     | '/users/new'
+    | '/admin'
     | '/groups'
     | '/netgroups'
     | '/password-policies'
@@ -282,6 +368,13 @@ export interface FileRouteTypes {
     | '/admin'
     | '/audit-logs'
     | '/login'
+    | '/admin/configuration'
+    | '/admin/directory'
+    | '/admin/health'
+    | '/admin/hygiene'
+    | '/admin/passwords'
+    | '/admin/sessions'
+    | '/admin/tasks'
     | '/groups/$dn'
     | '/groups/import'
     | '/groups/new'
@@ -296,6 +389,7 @@ export interface FileRouteTypes {
     | '/users/$dn'
     | '/users/import'
     | '/users/new'
+    | '/admin/'
     | '/groups/'
     | '/netgroups/'
     | '/password-policies/'
@@ -305,7 +399,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AuditLogsRoute: typeof AuditLogsRoute
   LoginRoute: typeof LoginRoute
   GroupsDnRoute: typeof GroupsDnRoute
@@ -358,6 +452,62 @@ declare module '@tanstack/react-router' {
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/configuration': {
+      id: '/admin/configuration'
+      path: '/configuration'
+      fullPath: '/admin/configuration'
+      preLoaderRoute: typeof AdminConfigurationRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/directory': {
+      id: '/admin/directory'
+      path: '/directory'
+      fullPath: '/admin/directory'
+      preLoaderRoute: typeof AdminDirectoryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/health': {
+      id: '/admin/health'
+      path: '/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof AdminHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/hygiene': {
+      id: '/admin/hygiene'
+      path: '/hygiene'
+      fullPath: '/admin/hygiene'
+      preLoaderRoute: typeof AdminHygieneRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/passwords': {
+      id: '/admin/passwords'
+      path: '/passwords'
+      fullPath: '/admin/passwords'
+      preLoaderRoute: typeof AdminPasswordsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sessions': {
+      id: '/admin/sessions'
+      path: '/sessions'
+      fullPath: '/admin/sessions'
+      preLoaderRoute: typeof AdminSessionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tasks': {
+      id: '/admin/tasks'
+      path: '/tasks'
+      fullPath: '/admin/tasks'
+      preLoaderRoute: typeof AdminTasksRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/groups/': {
       id: '/groups/'
@@ -495,9 +645,33 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminConfigurationRoute: typeof AdminConfigurationRoute
+  AdminDirectoryRoute: typeof AdminDirectoryRoute
+  AdminHealthRoute: typeof AdminHealthRoute
+  AdminHygieneRoute: typeof AdminHygieneRoute
+  AdminPasswordsRoute: typeof AdminPasswordsRoute
+  AdminSessionsRoute: typeof AdminSessionsRoute
+  AdminTasksRoute: typeof AdminTasksRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminConfigurationRoute: AdminConfigurationRoute,
+  AdminDirectoryRoute: AdminDirectoryRoute,
+  AdminHealthRoute: AdminHealthRoute,
+  AdminHygieneRoute: AdminHygieneRoute,
+  AdminPasswordsRoute: AdminPasswordsRoute,
+  AdminSessionsRoute: AdminSessionsRoute,
+  AdminTasksRoute: AdminTasksRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AuditLogsRoute: AuditLogsRoute,
   LoginRoute: LoginRoute,
   GroupsDnRoute: GroupsDnRoute,

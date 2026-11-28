@@ -184,8 +184,10 @@ test('the nav lists exactly the sections the session can use', async ({ page, or
   const expected = oracle.sections.filter((v) => v.reachable).map((v) => v.section.key)
   expect(listed.sort()).toEqual(expected.sort())
 
+  // Administration is the navbar's icon now, not an account-menu entry.
+  await expect(page.locator('nav a[href="/admin"]')).toHaveCount(oracle.admin ? 1 : 0)
   await page.getByRole('button', { name: 'Account menu' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Administration' })).toHaveCount(oracle.admin ? 1 : 0)
+  await expect(page.getByRole('menuitem', { name: 'Administration' })).toHaveCount(0)
 })
 
 test('the command palette offers what the nav does, and only creations the API permits', async ({ page, oracle }) => {
@@ -243,7 +245,9 @@ test('pages the session cannot use redirect when opened by URL', async ({ page, 
     if (!canCreate && section.create) refused.push(section.create.path)
     if (!canCreate && section.importPath) refused.push(section.importPath)
   }
-  if (!oracle.admin) refused.push('/admin')
+  if (!oracle.admin) {
+    refused.push('/admin', '/admin/passwords', '/admin/hygiene', '/admin/sessions', '/admin/health')
+  }
 
   for (const path of refused) {
     await test.step(path, async () => {

@@ -44,6 +44,8 @@ type SessionStore interface {
 	DeleteByUserDNExcept(ctx context.Context, userDN, keepTokenHash string) error
 	// Ping reports reachability, for the readiness probe.
 	Ping(ctx context.Context) error
+	// List returns the live sessions, for the admin page.
+	List(ctx context.Context) ([]ActiveSession, error)
 }
 
 // PingSessionStore reports whether sessions can be read and written. The store is
@@ -147,6 +149,22 @@ func (s *AuthService) InvalidateUserSessions(ctx context.Context, userDN string)
 // is not signed out of the tab they did it from.
 func (s *AuthService) InvalidateOtherSessions(ctx context.Context, userDN, token string) error {
 	return s.sessionStore.DeleteByUserDNExcept(ctx, userDN, hashToken(token))
+}
+
+// ListSessions returns every live session, newest first.
+func (s *AuthService) ListSessions(ctx context.Context) ([]ActiveSession, error) {
+	return s.sessionStore.List(ctx)
+}
+
+// RevokeSession ends one session by its ID (the token hash ListSessions shows).
+func (s *AuthService) RevokeSession(ctx context.Context, id string) error {
+	return s.sessionStore.Delete(ctx, id)
+}
+
+// SessionID is the ID ListSessions reports for the session a token opens, so a
+// handler can tell which listed session is the caller's own.
+func SessionID(token string) string {
+	return hashToken(token)
 }
 
 func (s *AuthService) Logout(ctx context.Context, token string) error {

@@ -387,7 +387,7 @@ function NewUserPage() {
                 autoComplete="new-password"
                 placeholder="Leave empty to set one later"
               />
-              <PasswordStrength password={formData.password} />
+              <PasswordStrength password={formData.password} userInputs={[formData.uid, formData.givenName, formData.sn, formData.mail]} />
               {!formData.password && (
                 <p className="text-xs text-muted-foreground">
                   Without a password the account cannot sign in. You can set one later, or send the

@@ -143,7 +143,7 @@ function DashboardPage() {
             {isAdmin && (
               <>
                 {' '}
-                <Link to="/admin" hash="directory-enforcement" className="font-medium underline">
+                <Link to="/admin/directory" hash="directory-enforcement" className="font-medium underline">
                   See directory enforcement
                 </Link>
               </>
@@ -163,7 +163,7 @@ function DashboardPage() {
             {isAdmin ? (
               <>
                 {' '}
-                <Link to="/admin" hash="directory-enforcement" className="font-medium underline">
+                <Link to="/admin/directory" hash="directory-enforcement" className="font-medium underline">
                   Run the policy self-test
                 </Link>{' '}
                 to find out.
@@ -337,7 +337,7 @@ function DashboardPage() {
                     <TaskHealthRow key={task.taskName} task={task} />
                   ))}
                 </ul>
-                <Link to="/admin" className="mt-3 inline-block">
+                <Link to="/admin/tasks" className="mt-3 inline-block">
                   <Button variant="outline" size="sm">
                     <Play className="h-4 w-4 mr-1" />
                     Run history and manual runs

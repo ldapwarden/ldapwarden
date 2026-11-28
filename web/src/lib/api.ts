@@ -225,6 +225,18 @@ export const LockoutSchema = z.object({
 
 export type Lockout = z.infer<typeof LockoutSchema>
 
+// How one userPassword value is stored. See ClassifyPasswordHash in
+// internal/ldap/password_hash.go.
+export const HashStrengthSchema = z.enum(['cleartext', 'weak', 'strong', 'external', 'unknown'])
+export type HashStrength = z.infer<typeof HashStrengthSchema>
+
+export const PasswordHashSchema = z.object({
+  scheme: z.string(),
+  algorithm: z.string(),
+  strength: HashStrengthSchema,
+})
+export type PasswordHash = z.infer<typeof PasswordHashSchema>
+
 export const UserSchema = z.object({
   dn: z.string(),
   uid: z.string(),
@@ -250,6 +262,10 @@ export const UserSchema = z.object({
   jpegPhoto: z.string().optional(),
   sshPublicKey: z.array(z.string()).optional(),
   hasPassword: z.boolean().optional(),
+  // How each userPassword value is stored — scheme and grade, never the value.
+  passwordHashes: z.array(PasswordHashSchema).optional(),
+  // A sambaNTPassword or sambaLMPassword is present: as good as the password.
+  hasNtHash: z.boolean().optional(),
   accountLocked: z.boolean().optional(),
   objectClasses: z.array(z.string()).optional(),
   // Samba attributes
@@ -910,6 +926,104 @@ export const ScheduledTasksConfigSchema = z.object({
   lockoutScan: ConfigValueSchema,
 })
 
+// --- Admin overview and reports ---------------------------------------------
+
+export const FindingSeveritySchema = z.enum(['critical', 'warning', 'info'])
+export type FindingSeverity = z.infer<typeof FindingSeveritySchema>
+
+export const AttentionItemSchema = z.object({
+  code: z.string(),
+  severity: FindingSeveritySchema,
+  params: z.record(z.string(), z.string()).optional(),
+})
+export type AttentionItem = z.infer<typeof AttentionItemSchema>
+
+export const AttentionResponseSchema = z.object({ data: z.array(AttentionItemSchema) })
+
+export const AdminHealthSchema = z.object({
+  version: ServerInfoSchema.shape.version,
+  goVersion: z.string(),
+  startedAt: z.string(),
+  uptimeSeconds: z.number(),
+  checks: z.array(
+    z.object({ name: z.string(), ok: z.boolean(), latencyMs: z.number(), error: z.string().optional() }),
+  ),
+  runtime: z.object({
+    goroutines: z.number(),
+    heapAllocBytes: z.number(),
+    sysBytes: z.number(),
+    numCpu: z.number(),
+    numGc: z.number(),
+  }),
+  activeSessions: z.number(),
+})
+export type AdminHealth = z.infer<typeof AdminHealthSchema>
+
+export const ReportAccountSchema = z.object({
+  dn: z.string(),
+  uid: z.string(),
+  displayName: z.string().optional(),
+  detail: z.string().optional(),
+})
+
+export const PasswordReportSchema = z.object({
+  generatedAt: z.string(),
+  accounts: z.number(),
+  withPassword: z.number(),
+  maxAgeDays: z.number(),
+  schemes: z.array(
+    z.object({ scheme: z.string(), algorithm: z.string(), strength: HashStrengthSchema, count: z.number() }),
+  ),
+  findings: z.array(
+    z.object({
+      code: z.string(),
+      severity: FindingSeveritySchema,
+      count: z.number(),
+      accounts: z.array(ReportAccountSchema),
+      truncated: z.boolean(),
+    }),
+  ),
+})
+export type PasswordReport = z.infer<typeof PasswordReportSchema>
+
+export const HygieneItemSchema = z.object({
+  dn: z.string(),
+  name: z.string(),
+  kind: z.enum(['user', 'group', 'sudorole', 'netgroup']),
+  detail: z.string(),
+})
+export type HygieneItem = z.infer<typeof HygieneItemSchema>
+
+export const HygieneReportSchema = z.object({
+  generatedAt: z.string(),
+  scanned: z.object({ users: z.number(), groups: z.number(), sudoRoles: z.number(), netgroups: z.number() }),
+  findings: z.array(
+    z.object({
+      code: z.string(),
+      severity: FindingSeveritySchema,
+      count: z.number(),
+      items: z.array(HygieneItemSchema),
+      truncated: z.boolean(),
+    }),
+  ),
+  skipped: z.array(z.string()),
+})
+export type HygieneReport = z.infer<typeof HygieneReportSchema>
+
+export const ActiveSessionSchema = z.object({
+  id: z.string(),
+  userDn: z.string(),
+  userUid: z.string(),
+  displayName: z.string(),
+  roleName: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  current: z.boolean(),
+})
+export type ActiveSession = z.infer<typeof ActiveSessionSchema>
+
+export const SessionsResponseSchema = z.object({ data: z.array(ActiveSessionSchema) })
+
 export type TaskRun = z.infer<typeof TaskRunSchema>
 export type TaskRunsResponse = z.infer<typeof TaskRunsResponseSchema>
 export type TriggerTaskResponse = z.infer<typeof TriggerTaskResponseSchema>
@@ -1450,6 +1564,30 @@ export const api = {
       if (params.operational) q.set('operational', 'true')
       return `${API_BASE}/admin/export?${q.toString()}`
     },
+
+    // What needs an administrator: cheap checks only, polled by the navbar.
+    attention: (signal?: AbortSignal) =>
+      fetchApi('/admin/attention', {}, AttentionResponseSchema, signal),
+
+    health: (signal?: AbortSignal) =>
+      fetchApi('/admin/health', {}, AdminHealthSchema, signal),
+
+    // Audited before it runs: the answer lists the accounts easiest to break into.
+    passwordReport: (maxAgeDays: number, signal?: AbortSignal) =>
+      fetchApi(`/admin/reports/passwords?maxAgeDays=${maxAgeDays}`, {}, PasswordReportSchema, signal),
+
+    hygieneReport: (signal?: AbortSignal) =>
+      fetchApi('/admin/reports/hygiene', {}, HygieneReportSchema, signal),
+
+    sessions: {
+      list: (signal?: AbortSignal) =>
+        fetchApi('/admin/sessions', {}, SessionsResponseSchema, signal),
+      revoke: (id: string) =>
+        fetchApi(`/admin/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }, z.object({ revoked: z.string() })),
+    },
+
+    sendTestMail: () =>
+      fetchApi('/admin/mail/test', { method: 'POST' }, z.object({ sentTo: z.string() })),
 
     scheduledTasks: {
       getConfig: (signal?: AbortSignal) =>

@@ -130,6 +130,13 @@ const (
 	// ActionDirectoryExport is an LDIF download of the directory, or part of it.
 	// Not a change, but the one read that hands over every password hash.
 	ActionDirectoryExport Action = "directory.export"
+	// ActionPasswordReport is a view of the password report: a list of the
+	// accounts whose passwords are stored in clear or under a weak hash, which
+	// is a list of targets. Not a change, recorded for the same reason as an
+	// export.
+	ActionPasswordReport Action = "report.passwords"
+	// ActionSessionRevoke is an administrator ending someone's session.
+	ActionSessionRevoke Action = "session.revoke"
 )
 
 type ResourceType string
@@ -142,6 +149,7 @@ const (
 	ResourcePwdPolicy ResourceType = "pwdpolicy"
 	ResourceNetgroup  ResourceType = "netgroup"
 	ResourceDirectory ResourceType = "directory"
+	ResourceSession   ResourceType = "session"
 )
 
 type LogEntry struct {

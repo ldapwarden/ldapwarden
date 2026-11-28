@@ -12,33 +12,41 @@ import (
 )
 
 type User struct {
-	DN              string            `json:"dn"`
-	UID             string            `json:"uid"`
-	CN              string            `json:"cn"`
-	GivenName       string            `json:"givenName,omitempty"`
-	SN              string            `json:"sn"`
-	DisplayName     string            `json:"displayName,omitempty"`
-	Mail            string            `json:"mail,omitempty"`
-	TelephoneNumber string            `json:"telephoneNumber,omitempty"`
-	Title           string            `json:"title,omitempty"`
-	Department      string            `json:"departmentNumber,omitempty"`
-	Organization    string            `json:"o,omitempty"`
-	EmployeeNumber  string            `json:"employeeNumber,omitempty"`
-	EmployeeType    string            `json:"employeeType,omitempty"`
-	Initials        string            `json:"initials,omitempty"`
-	Manager         string            `json:"manager,omitempty"`
-	UIDNumber       int               `json:"uidNumber,omitempty"`
-	GIDNumber       int               `json:"gidNumber,omitempty"`
-	HomeDirectory   string            `json:"homeDirectory,omitempty"`
-	LoginShell      string            `json:"loginShell,omitempty"`
-	Gecos           string            `json:"gecos,omitempty"`
-	Description     string            `json:"description,omitempty"`
-	JpegPhoto       string            `json:"jpegPhoto,omitempty"`
-	SSHPublicKeys   []string          `json:"sshPublicKey,omitempty"`
-	HasPassword     bool              `json:"hasPassword"`
-	AccountLocked   bool              `json:"accountLocked"`
-	ObjectClasses   []string          `json:"objectClasses"`
-	Attributes      map[string]string `json:"attributes,omitempty"`
+	DN              string   `json:"dn"`
+	UID             string   `json:"uid"`
+	CN              string   `json:"cn"`
+	GivenName       string   `json:"givenName,omitempty"`
+	SN              string   `json:"sn"`
+	DisplayName     string   `json:"displayName,omitempty"`
+	Mail            string   `json:"mail,omitempty"`
+	TelephoneNumber string   `json:"telephoneNumber,omitempty"`
+	Title           string   `json:"title,omitempty"`
+	Department      string   `json:"departmentNumber,omitempty"`
+	Organization    string   `json:"o,omitempty"`
+	EmployeeNumber  string   `json:"employeeNumber,omitempty"`
+	EmployeeType    string   `json:"employeeType,omitempty"`
+	Initials        string   `json:"initials,omitempty"`
+	Manager         string   `json:"manager,omitempty"`
+	UIDNumber       int      `json:"uidNumber,omitempty"`
+	GIDNumber       int      `json:"gidNumber,omitempty"`
+	HomeDirectory   string   `json:"homeDirectory,omitempty"`
+	LoginShell      string   `json:"loginShell,omitempty"`
+	Gecos           string   `json:"gecos,omitempty"`
+	Description     string   `json:"description,omitempty"`
+	JpegPhoto       string   `json:"jpegPhoto,omitempty"`
+	SSHPublicKeys   []string `json:"sshPublicKey,omitempty"`
+	HasPassword     bool     `json:"hasPassword"`
+	// PasswordHashes describes each userPassword value — scheme and grade, never
+	// the value. Empty when there is none, or when the bind identity cannot read
+	// the attribute, which HasPassword cannot tell apart either.
+	PasswordHashes []PasswordHash `json:"passwordHashes,omitempty"`
+	// HasNTHash reports a sambaNTPassword or sambaLMPassword on the entry: an
+	// unsalted MD4 (or worse, LM) of the password, which is as good as the
+	// password itself to anyone who reads it — pass-the-hash needs no cracking.
+	HasNTHash     bool              `json:"hasNtHash"`
+	AccountLocked bool              `json:"accountLocked"`
+	ObjectClasses []string          `json:"objectClasses"`
+	Attributes    map[string]string `json:"attributes,omitempty"`
 	// Samba attributes (sambaSamAccount)
 	SambaSID             string `json:"sambaSID,omitempty"`
 	SambaPrimaryGroupSID string `json:"sambaPrimaryGroupSID,omitempty"`
@@ -135,6 +143,8 @@ var defaultUserAttributes = []string{
 	"sambaSID", "sambaPrimaryGroupSID", "sambaAcctFlags", "sambaHomePath",
 	"sambaHomeDrive", "sambaLogonScript", "sambaProfilePath", "sambaDomainName",
 	"sambaPwdLastSet", "sambaPwdCanChange", "sambaPwdMustChange", "sambaKickoffTime",
+	// Read for their presence only (HasNTHash); the values are never returned.
+	"sambaNTPassword", "sambaLMPassword",
 	// Shadow attributes
 	"shadowLastChange", "shadowMin", "shadowMax", "shadowWarning",
 	"shadowInactive", "shadowExpire", "shadowFlag",
@@ -1390,6 +1400,8 @@ func entryToUser(entry *ldap.Entry) User {
 		JpegPhoto:       jpegPhoto,
 		SSHPublicKeys:   entry.GetAttributeValues("sshPublicKey"),
 		HasPassword:     hasPassword,
+		PasswordHashes:  ClassifyPasswordHashes(entry.GetAttributeValues("userPassword")),
+		HasNTHash:       entry.GetAttributeValue("sambaNTPassword") != "" || entry.GetAttributeValue("sambaLMPassword") != "",
 		AccountLocked:   accountLocked,
 		ObjectClasses:   entry.GetAttributeValues("objectClass"),
 		// Samba attributes

@@ -47,6 +47,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Callout } from '@/components/ui/callout'
 import { PasswordStrength } from '@/components/ui/password-strength'
+import { PasswordStorage } from '@/components/password-storage'
 import { PasswordRequirements } from '@/components/ui/password-requirements'
 import { AccountStatus } from '@/components/account-status'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -2272,7 +2273,8 @@ function SecurityTab({ user, dn, canWrite, canDelete, showPoliciesModule, canExp
           <CardTitle>Change Password</CardTitle>
           <CardDescription>Set a new password for this user</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <PasswordStorage hashes={user.passwordHashes} hasNtHash={user.hasNtHash} pwdChangedTime={user.pwdChangedTime} />
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="password">New Password</Label>
@@ -2285,9 +2287,9 @@ function SecurityTab({ user, dn, canWrite, canDelete, showPoliciesModule, canExp
                 disabled={!canWrite}
                 autoComplete="new-password"
               />
-              <PasswordStrength password={password} />
-              {/* The meter above is this app's heuristic; these are the rules
-                  the directory will actually enforce. */}
+              <PasswordStrength password={password} userInputs={[user.uid, user.givenName, user.sn, user.mail]} />
+              {/* The meter above is advice; these are the rules the directory
+                  will actually enforce. */}
               <PasswordRequirements policy={appliedPolicy} password={password} />
             </div>
 

@@ -146,7 +146,7 @@ function ResetPasswordPage() {
                 onValueChange={setPassword}
                 autoComplete="new-password"
               />
-              <PasswordStrength password={password} />
+              <PasswordStrength password={password} userInputs={[info?.uid, info?.displayName, info?.organization]} />
             </div>
 
             <div className="space-y-2">

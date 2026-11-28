@@ -20,7 +20,8 @@ import { useAuth } from '@/lib/auth'
 import { useTheme } from '@/lib/theme'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/theme-toggle'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { AdminLink } from '@/components/admin-link'
 import { PasswordStrength } from '@/components/ui/password-strength'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
@@ -168,7 +169,7 @@ function RootComponent() {
   return (
     <div className="min-h-screen bg-background">
       {/* Hidden until focused. Without it the keyboard traverses the whole nav —
-          up to five section links, the search button, the theme menu and the
+          up to six section links, the search button, the admin link and the
           account menu — before reaching the table, on every page. */}
       <a
         href="#main"
@@ -198,7 +199,12 @@ function RootComponent() {
                     Search
                   </DropdownMenuItem>
                   <DropdownMenuSeparator className="sm:hidden" />
-                  {[{ to: '/', label: 'Dashboard', icon: LayoutDashboard }, ...sections].map(({ to, label, icon: Icon }) => (
+                  {[
+                    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+                    ...sections,
+                    // The navbar's admin icon is hidden at this width.
+                    ...(isAdmin ? [{ to: '/admin', label: 'Administration', icon: Settings }] : []),
+                  ].map(({ to, label, icon: Icon }) => (
                     <DropdownMenuItem key={to} asChild>
                       <Link
                         to={to}
@@ -247,7 +253,7 @@ function RootComponent() {
               <span className="hidden lg:inline">Search</span>
               <kbd className="hidden rounded border px-1 text-xs font-sans lg:inline">⌘K</kbd>
             </Button>
-            <ThemeToggle />
+            <AdminLink />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" aria-label="Account menu" className="flex items-center gap-2 px-2">
@@ -282,14 +288,8 @@ function RootComponent() {
                     My Profile
                   </Link>
                 </DropdownMenuItem>
-                {isAdmin && (
-                  <DropdownMenuItem asChild>
-                    <Link to="/admin" className="flex items-center cursor-pointer">
-                      <Settings className="mr-2 h-4 w-4" />
-                      Administration
-                    </Link>
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuSeparator />
+                <ThemeSwitch />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
@@ -327,7 +327,7 @@ function RootComponent() {
                       onValueChange={setNewPassword}
                       autoComplete="new-password"
                     />
-                    <PasswordStrength password={newPassword} />
+                    <PasswordStrength password={newPassword} userInputs={[session?.userUid, session?.displayName, session?.mail]} />
                   </div>
 
                   <div className="space-y-2">
