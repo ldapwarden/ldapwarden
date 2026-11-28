@@ -7,7 +7,7 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
-## Unreleased
+## 2026.11.28.131726 — 2026-11-28
 
 Read **Upgrading** first: this release changes where an account's expiry is
 stored, moves the bundled Docker Compose stack to OpenLDAP 2.6, turns the new
@@ -110,6 +110,41 @@ built from `ldap/` now carries the `accesslog` overlay and the compose file sets
 old `cn=config`, so the new "In the directory" tab on the audit page says the log
 cannot be read until the directory is rebuilt (`docker compose down -v`, which
 resets it to the seed). Nothing else depends on it.
+
+**11. The compose stack enables the new `services` and `hosts` modules.** A fresh
+volume carries `ou=services` and `ou=hosts` with a few examples; an existing
+`directory_data` volume does not, and those two pages answer that the base entry
+is missing (naming `LDAP_SERVICES_OU` / `LDAP_HOSTS_OU`) until you create them —
+or take the modules out of `LDAPWARDEN_MODULES`. The binary's own default module
+list is unchanged.
+
+```bash
+ldapadd -x -H ldap://localhost -D cn=admin,dc=example,dc=org -w admin <<'LDIF'
+dn: ou=services,dc=example,dc=org
+objectClass: organizationalUnit
+ou: services
+
+dn: ou=hosts,dc=example,dc=org
+objectClass: organizationalUnit
+ou: hosts
+LDIF
+```
+
+**12. The bundled directory hashes passwords with Argon2id, on fresh volumes.**
+An existing `directory_config` volume keeps slapd's default `{SSHA}` until you
+apply `ldap/config/password-hash.ldif` to it (`ldapmodify -Y EXTERNAL -H ldapi:///
+-f …`, inside the container). Either way, existing hashes stay as they are until
+each password changes — the new password report shows how many are left.
+
+**13. New accounts get `shadowAccount` only when `LDAPWARDEN_USERS_OBJECTS` lists
+it.** The default list and the compose file both do, so nothing changes for them.
+A deployment that set its own list without it used to see the class added to every
+new account regardless; it no longer is.
+
+**14. `LDAPWARDEN_COLLECTIONS_FILE` replaces the per-module settings.** Optional;
+when it is set, `LDAPWARDEN_MODULES`, `LDAPWARDEN_*_OBJECTS` and every `LDAP_*_OU`
+setting must be unset, or the server refuses to start rather than guess which one
+you meant.
 
 **Prerequisite, unchanged but easy to miss:** ppolicy enforces neither locking nor
 expiry unless a policy applies to the entry (`olcPPolicyDefault` on the overlay,
@@ -276,6 +311,43 @@ authenticate. The admin page now says what it knows, and
   detail pages, redirects — and that no page makes an API call that fails. The
   expectations are asked of the API, not written in the test.
 
+- **Administration overview** with a *Needs attention* list — directory or
+  database unreachable, policy enforcement unproven or absent, the default policy
+  undeclared, LDAP in clear or unverified, development mode, mail off, a scheduled
+  task overdue or failing — each linking to where it is fixed. Warnings light a dot
+  on the navbar's admin icon (`GET /api/admin/attention`) (`d94a99f`).
+- **Password report**: every account's stored password by scheme — cleartext, fast
+  hashes (MD5, SHA-1, single-round SHA-2, DES crypt), Samba NT hashes, unknown
+  schemes — plus stale passwords, grace logins, accounts that must change theirs and
+  accounts without one. It grades storage, never the passwords, returns no hash, and
+  each view is audited (`report.passwords`) before it runs (`d94a99f`, `b5db052`).
+- **Directory hygiene report**: duplicate `uidNumber`/`gidNumber`/uid, `memberUid`,
+  `sudoUser`, `%group` and `+netgroup` references that name nobody, netgroups used
+  from the wrong side of a sudo rule, primary groups not in the directory, and, with
+  hosts managed, host names in `sudoHost` and triples that match no host
+  (`d94a99f`, `b5db052`).
+- **Sessions page**: everyone signed in, and signing someone else out (audited as
+  `session.revoke`). **Health page**: versions, uptime, dependency latencies,
+  process figures. **Test message** from the mail settings (`d94a99f`).
+- **How a password is stored**, on the account's Security tab: scheme, grade, last
+  change, and a warning when a Samba NT hash sits beside it (`d94a99f`).
+- **Password strength by zxcvbn** on every new-password field, aware of the
+  account's own names: the previous meter counted character classes and rated
+  `Password1!` strong. Advice only — the policy panel beside it shows what the
+  directory enforces (`d94a99f`).
+- **Service accounts** (`account` + `simpleSecurityObject`): a uid and a password,
+  locking, expiry, a password policy, and where the uid is used. Their uids share
+  one namespace with people's — creating or renaming onto a taken one answers `409`
+  — and deleting one cleans its references like deleting a person. They cannot sign
+  in to LDAP Warden, and the lockout scan and password report cover them
+  (`b5db052`).
+- **Hosts** (`device` + `ipHost`): names, aliases and checked addresses, and on each
+  host the netgroups and sudo rules that reach it, with why. Deleting one reports
+  the references it leaves instead of removing them (`b5db052`).
+- **Configurable collections** (`LDAPWARDEN_COLLECTIONS_FILE`): each tab is a kind,
+  a label, a base and its object classes, with several services or hosts
+  collections allowed. See `docs/collections.example.yaml` (`b5db052`).
+
 ### Changed
 
 - **A disabled module's pages redirect.** `LDAPWARDEN_MODULES` used to hide a
@@ -342,6 +414,17 @@ authenticate. The admin page now says what it knows, and
   refuses to load against it, so linting stops working
   ([typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940))
   (`cfe2905`).
+
+- **Administration is an icon in the navbar**, no longer an account-menu entry, and
+  its single page became a sidebar of pages: overview, password report, hygiene,
+  sessions, audit log, enforcement and export, health, scheduled tasks,
+  configuration. The audit log moved there (`/admin/audit`); `/audit-logs`
+  redirects with its filters (`d94a99f`, `b5db052`).
+- **The theme is chosen in the account menu**, as a three-way switch, instead of a
+  navbar button. Past five sections the navbar shows icons only below 2xl, each with
+  its label as tooltip (`d94a99f`, `b5db052`).
+- **Bundled directory: Argon2id** for every password it hashes, instead of `{SSHA}`
+  (`ec26449`).
 
 ### Fixed
 
@@ -458,7 +541,9 @@ authenticate. The admin page now says what it knows, and
   were announced to screen readers (`a6f8053`).
 - Detail forms stopped adopting the server's copy after the first save, so a
   background refetch left the field stale and claimed unsaved changes that were
-  someone else's edit (`35be26d`).
+  someone else's edit (`35be26d`, `d83d14d`).
+- New accounts got `shadowAccount` whatever `LDAPWARDEN_USERS_OBJECTS` said, so
+  leaving it out hid the tab but not the class (`2fab634`).
 - Raw Zod errors reached the user (`f56522e`); a rejected password did not say
   which rule it broke (`af2aaa9`); lockout-scan runs were reported as password
   expiration on the admin page (`fdbeabb`); a row did not say which kind of lock it
