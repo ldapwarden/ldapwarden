@@ -26,6 +26,29 @@ jobs:
             echo "version=$(date -u +'%Y.%m.%d.%H%M%S')" >> "$GITHUB_OUTPUT"
           fi
 
+      # The release body is the topmost CHANGELOG.md section, so that section
+      # has to be this release's. From 2026.08.21 to 2026.11.12 every release
+      # was cut from the workflow button with "## Unreleased" still on top, and
+      # each one republished everything accumulated since July. Refuse that
+      # before building anything: a tag must have its own section on top, and
+      # the button only works once "## Unreleased" has been renamed.
+      - name: Check the changelog names this release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          top=$(awk '/^## /{print; exit}' CHANGELOG.md)
+          echo "Topmost changelog section: ${top}"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            if [[ "${top}" != "## ${VERSION}"* ]]; then
+              echo "::error file=CHANGELOG.md::The topmost section is \"${top}\", not \"## ${VERSION}\". Rename \"## Unreleased\" to the version before tagging (CONTRIBUTING.md, Cutting a Release)."
+              exit 1
+            fi
+          elif [[ "${top}" == "## Unreleased"* ]]; then
+            echo "::error file=CHANGELOG.md::The topmost section is still \"## Unreleased\": this release would publish everything it holds as its notes. Cut the release by tagging, as CONTRIBUTING.md describes."
+            exit 1
+          fi
+
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:

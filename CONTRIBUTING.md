@@ -145,9 +145,13 @@ cannot say "run this before starting the new version".
 Start the next section as `## Unreleased` right after tagging, so changes have
 somewhere to land.
 
-Running the workflow from the Actions tab still works and is fine for a
-throwaway build: it makes up a timestamp, tags it, and titles the release body
-with that version even though the file still says `## Unreleased`.
+The workflow checks this before building anything. On a tag, the topmost section
+must be `## <that version>`; started from the Actions tab, it refuses to run while
+the topmost section is still `## Unreleased`. Eight releases in a row went out that
+way, each republishing everything the section had accumulated since July — so cut
+releases by tagging, as above. The Actions tab makes up its
+own timestamp, so the version it publishes cannot match a section you wrote; keep
+it for rebuilding a release whose section is already on top.
 
 ## Reporting Issues
 
