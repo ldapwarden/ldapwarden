@@ -220,6 +220,34 @@ func (s *Server) setupRoutes() chi.Router {
 				r.With(s.requirePermission(rbac.PermGroupsDelete)).Delete("/{dn}", s.handleDeleteNetgroup)
 			})
 
+			// Service accounts and hosts, one route per configured collection
+			// ({collection} is its key). Services are accounts and take users:*;
+			// hosts are infrastructure named from netgroups and sudo, and take
+			// groups:* like netgroups. Every {dn} is checked to lie inside its
+			// collection, so these routes cannot reach a person.
+			r.Route("/services/{collection}", func(r chi.Router) {
+				r.Use(maxBodyBytes(defaultMaxBodyBytes))
+				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/", s.handleListServices)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/", s.handleCreateService)
+				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/{dn}", s.handleGetService)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Put("/{dn}", s.handleUpdateService)
+				r.With(s.requirePermission(rbac.PermUsersDelete)).Delete("/{dn}", s.handleDeleteService)
+				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/{dn}/usage", s.handleServiceUsage)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/{dn}/lock", s.handleLockService)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/{dn}/unlock", s.handleUnlockService)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/{dn}/password", s.handleServicePassword)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Put("/{dn}/expiration", s.handleServiceExpiration)
+			})
+			r.Route("/hosts/{collection}", func(r chi.Router) {
+				r.Use(maxBodyBytes(defaultMaxBodyBytes))
+				r.With(s.requirePermission(rbac.PermGroupsRead)).Get("/", s.handleListHosts)
+				r.With(s.requirePermission(rbac.PermGroupsWrite)).Post("/", s.handleCreateHost)
+				r.With(s.requirePermission(rbac.PermGroupsRead)).Get("/{dn}", s.handleGetHost)
+				r.With(s.requirePermission(rbac.PermGroupsWrite)).Put("/{dn}", s.handleUpdateHost)
+				r.With(s.requirePermission(rbac.PermGroupsDelete)).Delete("/{dn}", s.handleDeleteHost)
+				r.With(s.requirePermission(rbac.PermGroupsRead)).Get("/{dn}/usage", s.handleHostUsage)
+			})
+
 			r.Route("/overview", func(r chi.Router) {
 				r.Use(maxBodyBytes(defaultMaxBodyBytes))
 				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/", s.handleGetOverview)

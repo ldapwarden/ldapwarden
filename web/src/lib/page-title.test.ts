@@ -8,6 +8,8 @@ describe('pageTitle', () => {
     expect(pageTitle('/netgroups')).toBe('Netgroups · LDAP Warden')
     expect(pageTitle('/admin')).toBe('Administration · LDAP Warden')
     expect(pageTitle('/admin/passwords')).toBe('Password report · Administration · LDAP Warden')
+    expect(pageTitle('/services/robots')).toBe('Services · LDAP Warden')
+    expect(pageTitle('/hosts/hosts/new')).toBe('New · Hosts · LDAP Warden')
   })
 
   it('falls back to the app name on the dashboard and unknown paths', () => {

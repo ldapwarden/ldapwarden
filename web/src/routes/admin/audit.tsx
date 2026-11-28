@@ -22,6 +22,7 @@ import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '@/lib/list-search'
 import { useUrlSearchInput } from '@/lib/use-url-search-input'
 import { useSearchHotkey } from '@/lib/use-hotkey'
 import { resourceLink } from '@/lib/audit-links'
+import { useCollections } from '@/lib/collections'
 import { ChevronDown, ChevronRight, Download, ExternalLink, ScrollText, Search } from 'lucide-react'
 import { Fragment, useCallback, useState, useRef } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -107,11 +108,11 @@ interface AuditSearch extends DirectoryChangesSearch {
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
-export const Route = createFileRoute('/audit-logs')({
+export const Route = createFileRoute('/admin/audit')({
+  // The admin layout already requires an administrator; audit:read is checked
+  // too, so a future auditor role without admin rights only needs that guard
+  // relaxed, not this one added.
   beforeLoad: ({ context }) => {
-    if (!context.auth.isAuthenticated) {
-      throw redirect({ to: '/login' })
-    }
     if (!context.auth.hasPermission('audit:read')) {
       throw redirect({ to: '/' })
     }
@@ -196,7 +197,7 @@ function AuditLogsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Audit Logs</h1>
+      <h1 className="text-2xl font-bold">Audit log</h1>
       <Tabs value={view} onValueChange={setView}>
         <TabsList>
           <TabsTrigger value="app">Through ldapwarden</TabsTrigger>
@@ -216,6 +217,7 @@ function AuditLogsPage() {
 // AppAuditLog is what this app recorded: every request it served that changed
 // something, with who asked, from where, and the field-level diff.
 function AppAuditLog() {
+  const collections = useCollections()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const actor = search.actor ?? ''
@@ -430,7 +432,7 @@ function AppAuditLog() {
                   const isOpen = expanded.has(log.id)
                   const changes = changesOf(log)
                   const extras = otherDetails(log)
-                  const link = resourceLink(log)
+                  const link = resourceLink(log, collections)
 
                   return (
                     <Fragment key={log.id}>
@@ -471,7 +473,7 @@ function AppAuditLog() {
                             {link ? (
                               <Link
                                 to={link.to}
-                                params={{ dn: link.dn }}
+                                params={link.params as never}
                                 className="inline-flex items-center gap-1 break-all hover:underline"
                               >
                                 {resourceLabel(log)}

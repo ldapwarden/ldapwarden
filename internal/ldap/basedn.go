@@ -44,7 +44,7 @@ type BaseDN struct {
 // BaseDNs are the entries every collection hangs from, with the setting that
 // produced each one so a failure can name what to change.
 func (c *Client) BaseDNs() []BaseDN {
-	return []BaseDN{
+	bases := []BaseDN{
 		{Collection: "directory root", Setting: "LDAP_BASE_DN", DN: c.BaseDN()},
 		{Collection: "users", Setting: "LDAP_USER_OU", DN: c.UserBaseDN()},
 		{Collection: "groups", Setting: "LDAP_GROUP_OU", DN: c.GroupBaseDN()},
@@ -52,6 +52,39 @@ func (c *Client) BaseDNs() []BaseDN {
 		{Collection: "password policies", Setting: "LDAP_PPOLICY_OU", DN: c.PpolicyBaseDN()},
 		{Collection: "netgroups", Setting: "LDAP_NETGROUP_OU", DN: c.NetgroupBaseDN()},
 	}
+	// Services and hosts come from the collections, of which there can be
+	// several; the setting is the services or hosts OU, or the collections file.
+	for _, ou := range c.config.ServiceOUs {
+		bases = append(bases, BaseDN{Collection: "services", Setting: "LDAP_SERVICES_OU", DN: c.relativeBase(ou)})
+	}
+	for _, ou := range c.config.HostOUs {
+		bases = append(bases, BaseDN{Collection: "hosts", Setting: "LDAP_HOSTS_OU", DN: c.relativeBase(ou)})
+	}
+	return bases
+}
+
+// relativeBase joins an OU setting ("ou=services") to the base DN, as every
+// LDAP_*_OU setting is.
+func (c *Client) relativeBase(ou string) string {
+	return fmt.Sprintf("%s,%s", ou, c.config.BaseDN)
+}
+
+// ServiceBaseDNs are the bases of every services collection.
+func (c *Client) ServiceBaseDNs() []string {
+	out := make([]string, 0, len(c.config.ServiceOUs))
+	for _, ou := range c.config.ServiceOUs {
+		out = append(out, c.relativeBase(ou))
+	}
+	return out
+}
+
+// HostBaseDNs are the bases of every hosts collection.
+func (c *Client) HostBaseDNs() []string {
+	out := make([]string, 0, len(c.config.HostOUs))
+	for _, ou := range c.config.HostOUs {
+		out = append(out, c.relativeBase(ou))
+	}
+	return out
 }
 
 // MissingBaseDNs returns the configured bases the directory does not hold.
@@ -138,4 +171,9 @@ func AsMissingBase(err error) (*MissingBaseError, bool) {
 	var missing *MissingBaseError
 	ok := errors.As(err, &missing)
 	return missing, ok
+}
+
+// IsNotFound reports an operation on an entry the directory does not hold.
+func IsNotFound(err error) bool {
+	return ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject)
 }

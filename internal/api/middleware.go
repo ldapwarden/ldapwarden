@@ -134,6 +134,17 @@ func writeServerError(w http.ResponseWriter, r *http.Request, action string, err
 		return
 	}
 
+	// A uid another account holds, in the people base or a services collection:
+	// one name is one identity to NSS, sudo and memberUid. The holder's uid is
+	// in the message; its DN is not, like every other DN in an error.
+	var uidTaken *ldap.UIDTakenError
+	if errors.As(err, &uidTaken) {
+		writeError(w, http.StatusConflict, fmt.Sprintf(
+			"The username %q is already used by another account. People and service accounts share one set of usernames.",
+			uidTaken.UID))
+		return
+	}
+
 	// Directory-side errors that the operator can actually act on get a clear,
 	// curated message and a 4xx instead of an opaque 500 — but only a fixed
 	// message keyed off the LDAP result code, never the raw error text (which

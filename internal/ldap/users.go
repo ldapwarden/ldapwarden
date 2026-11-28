@@ -429,9 +429,9 @@ func (c *Client) GetUserByLogin(login string) (*User, error) {
 // migration that fails is reported in warnings rather than failing the whole
 // rename, so an operator can reconcile the leftovers. Returns the new DN.
 func (c *Client) RenameUser(oldDN, oldUID, newUID string) (string, []string, error) {
-	// Refuse if the target uid is already taken.
-	if existing, err := c.GetUserByUID(newUID); err == nil && existing != nil {
-		return "", nil, fmt.Errorf("a user with the username %q already exists", newUID)
+	// Refuse if the target uid is already taken, by a person or a service.
+	if err := c.checkUIDFree(newUID, oldDN); err != nil {
+		return "", nil, err
 	}
 
 	newDN := fmt.Sprintf("uid=%s,%s", ldap.EscapeDN(newUID), c.UserBaseDN())
@@ -547,6 +547,12 @@ func replaceExact(list []string, from, to string) []string {
 }
 
 func (c *Client) CreateUser(req CreateUserRequest) (*User, error) {
+	// One set of usernames for people and services: NSS, sudoUser and memberUid
+	// cannot tell two entries with one uid apart.
+	if err := c.checkUIDFree(req.UID, ""); err != nil {
+		return nil, err
+	}
+
 	// Settled here, immediately before the write, rather than trusted from the
 	// request: the number in a creation form was read when the page loaded, and
 	// nothing has held it since. Two accounts on one uidNumber are one user to
@@ -855,6 +861,35 @@ func (c *Client) DeleteUser(dn string) ([]string, error) {
 		return warnings, nil
 	}
 
+	c.removeUIDReferences(uid, &warnings)
+
+	// Manager attributes on other users store this DN, which no longer resolves.
+	if users, err := c.ListUsers(); err != nil {
+		warn("scan manager references", err)
+	} else {
+		empty := ""
+		for _, u := range users {
+			if u.Manager != dn {
+				continue
+			}
+			if _, err := c.UpdateUser(u.DN, UpdateUserRequest{Manager: &empty}); err != nil {
+				warn(fmt.Sprintf("clear manager of %q", u.UID), err)
+			}
+		}
+	}
+
+	return warnings, nil
+}
+
+// removeUIDReferences drops the references to a deleted account's uid that the
+// directory does not follow: memberUid, sudoUser naming it outright, netgroup
+// triples. Shared by people and service accounts, which share one uid space.
+// Failures are appended to warnings; nothing here stops at the first one.
+func (c *Client) removeUIDReferences(uid string, warnings *[]string) {
+	warn := func(what string, err error) {
+		*warnings = append(*warnings, fmt.Sprintf("%s: %v", what, err))
+	}
+
 	// Group memberships: memberUid holds the plain uid.
 	if groups, err := c.GetUserGroups(uid); err != nil {
 		warn("read group memberships", err)
@@ -885,7 +920,7 @@ func (c *Client) DeleteUser(dn string) ([]string, error) {
 			// but silently keeping an empty rule around is how stale sudo config
 			// accumulates.
 			if len(role.SudoUser) == 1 {
-				warnings = append(warnings, fmt.Sprintf(
+				*warnings = append(*warnings, fmt.Sprintf(
 					"sudo role %q now has no sudoUser: it applied to %q only", role.CN, uid))
 			}
 		}
@@ -906,7 +941,7 @@ func (c *Client) DeleteUser(dn string) ([]string, error) {
 				continue
 			}
 			if len(netgroup.Malformed) > 0 {
-				warnings = append(warnings, fmt.Sprintf(
+				*warnings = append(*warnings, fmt.Sprintf(
 					"netgroup %q has %d unreadable triple(s) left untouched; check them for %q",
 					netgroup.CN, len(netgroup.Malformed), uid))
 			}
@@ -914,28 +949,11 @@ func (c *Client) DeleteUser(dn string) ([]string, error) {
 			// place, because deleting someone is not authority to delete a
 			// netgroup, but said out loud so it does not rot quietly.
 			if len(triples) == 0 && len(netgroup.Members) == 0 {
-				warnings = append(warnings, fmt.Sprintf(
+				*warnings = append(*warnings, fmt.Sprintf(
 					"netgroup %q is now empty: it contained %q only", netgroup.CN, uid))
 			}
 		}
 	}
-
-	// Manager attributes on other users store this DN, which no longer resolves.
-	if users, err := c.ListUsers(); err != nil {
-		warn("scan manager references", err)
-	} else {
-		empty := ""
-		for _, u := range users {
-			if u.Manager != dn {
-				continue
-			}
-			if _, err := c.UpdateUser(u.DN, UpdateUserRequest{Manager: &empty}); err != nil {
-				warn(fmt.Sprintf("clear manager of %q", u.UID), err)
-			}
-		}
-	}
-
-	return warnings, nil
 }
 
 // containsExact reports whether list holds an element exactly equal to value —

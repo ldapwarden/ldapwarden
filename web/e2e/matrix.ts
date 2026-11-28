@@ -10,7 +10,7 @@ export interface Server {
 // The defaults, and a deployment that only manages accounts: what a module
 // switches off has to disappear from every way into it.
 export const SERVERS: Server[] = [
-  { name: 'all-modules', port: 8810, modules: ['users', 'groups', 'sudo', 'policies', 'netgroups'] },
+  { name: 'all-modules', port: 8810, modules: ['users', 'groups', 'sudo', 'policies', 'netgroups', 'services', 'hosts'] },
   { name: 'users-groups', port: 8811, modules: ['users', 'groups'] },
 ].map((s) => ({ ...s, baseURL: `http://localhost:${s.port}` }))
 

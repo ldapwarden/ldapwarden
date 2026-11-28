@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuditLogsRouteImport } from './routes/audit-logs'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminConfigurationRouteImport } from './routes/admin/configuration'
 import { Route as AdminDirectoryRouteImport } from './routes/admin/directory'
 import { Route as AdminHealthRouteImport } from './routes/admin/health'
@@ -40,6 +41,12 @@ import { Route as UsersIndexRouteImport } from './routes/users/index'
 import { Route as UsersDnRouteImport } from './routes/users/$dn'
 import { Route as UsersImportRouteImport } from './routes/users/import'
 import { Route as UsersNewRouteImport } from './routes/users/new'
+import { Route as HostsCollectionIndexRouteImport } from './routes/hosts/$collection/index'
+import { Route as HostsCollectionDnRouteImport } from './routes/hosts/$collection/$dn'
+import { Route as HostsCollectionNewRouteImport } from './routes/hosts/$collection/new'
+import { Route as ServicesCollectionIndexRouteImport } from './routes/services/$collection/index'
+import { Route as ServicesCollectionDnRouteImport } from './routes/services/$collection/$dn'
+import { Route as ServicesCollectionNewRouteImport } from './routes/services/$collection/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +71,11 @@ const LoginRoute = LoginRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConfigurationRoute = AdminConfigurationRouteImport.update({
@@ -196,12 +208,43 @@ const UsersNewRoute = UsersNewRouteImport.update({
   path: '/users/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HostsCollectionIndexRoute = HostsCollectionIndexRouteImport.update({
+  id: '/hosts/$collection/',
+  path: '/hosts/$collection/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostsCollectionDnRoute = HostsCollectionDnRouteImport.update({
+  id: '/hosts/$collection/$dn',
+  path: '/hosts/$collection/$dn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HostsCollectionNewRoute = HostsCollectionNewRouteImport.update({
+  id: '/hosts/$collection/new',
+  path: '/hosts/$collection/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesCollectionIndexRoute = ServicesCollectionIndexRouteImport.update({
+  id: '/services/$collection/',
+  path: '/services/$collection/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesCollectionDnRoute = ServicesCollectionDnRouteImport.update({
+  id: '/services/$collection/$dn',
+  path: '/services/$collection/$dn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesCollectionNewRoute = ServicesCollectionNewRouteImport.update({
+  id: '/services/$collection/new',
+  path: '/services/$collection/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/configuration': typeof AdminConfigurationRoute
   '/admin/directory': typeof AdminDirectoryRoute
   '/admin/health': typeof AdminHealthRoute
@@ -229,11 +272,18 @@ export interface FileRoutesByFullPath {
   '/password-policies/': typeof PasswordPoliciesIndexRoute
   '/sudo-roles/': typeof SudoRolesIndexRoute
   '/users/': typeof UsersIndexRoute
+  '/hosts/$collection/$dn': typeof HostsCollectionDnRoute
+  '/hosts/$collection/new': typeof HostsCollectionNewRoute
+  '/services/$collection/$dn': typeof ServicesCollectionDnRoute
+  '/services/$collection/new': typeof ServicesCollectionNewRoute
+  '/hosts/$collection/': typeof HostsCollectionIndexRoute
+  '/services/$collection/': typeof ServicesCollectionIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/configuration': typeof AdminConfigurationRoute
   '/admin/directory': typeof AdminDirectoryRoute
   '/admin/health': typeof AdminHealthRoute
@@ -261,6 +311,12 @@ export interface FileRoutesByTo {
   '/password-policies': typeof PasswordPoliciesIndexRoute
   '/sudo-roles': typeof SudoRolesIndexRoute
   '/users': typeof UsersIndexRoute
+  '/hosts/$collection/$dn': typeof HostsCollectionDnRoute
+  '/hosts/$collection/new': typeof HostsCollectionNewRoute
+  '/services/$collection/$dn': typeof ServicesCollectionDnRoute
+  '/services/$collection/new': typeof ServicesCollectionNewRoute
+  '/hosts/$collection': typeof HostsCollectionIndexRoute
+  '/services/$collection': typeof ServicesCollectionIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -268,6 +324,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/audit-logs': typeof AuditLogsRoute
   '/login': typeof LoginRoute
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/configuration': typeof AdminConfigurationRoute
   '/admin/directory': typeof AdminDirectoryRoute
   '/admin/health': typeof AdminHealthRoute
@@ -295,6 +352,12 @@ export interface FileRoutesById {
   '/password-policies/': typeof PasswordPoliciesIndexRoute
   '/sudo-roles/': typeof SudoRolesIndexRoute
   '/users/': typeof UsersIndexRoute
+  '/hosts/$collection/$dn': typeof HostsCollectionDnRoute
+  '/hosts/$collection/new': typeof HostsCollectionNewRoute
+  '/services/$collection/$dn': typeof ServicesCollectionDnRoute
+  '/services/$collection/new': typeof ServicesCollectionNewRoute
+  '/hosts/$collection/': typeof HostsCollectionIndexRoute
+  '/services/$collection/': typeof ServicesCollectionIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -303,6 +366,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/audit-logs'
     | '/login'
+    | '/admin/audit'
     | '/admin/configuration'
     | '/admin/directory'
     | '/admin/health'
@@ -330,11 +394,18 @@ export interface FileRouteTypes {
     | '/password-policies/'
     | '/sudo-roles/'
     | '/users/'
+    | '/hosts/$collection/$dn'
+    | '/hosts/$collection/new'
+    | '/services/$collection/$dn'
+    | '/services/$collection/new'
+    | '/hosts/$collection/'
+    | '/services/$collection/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/audit-logs'
     | '/login'
+    | '/admin/audit'
     | '/admin/configuration'
     | '/admin/directory'
     | '/admin/health'
@@ -362,12 +433,19 @@ export interface FileRouteTypes {
     | '/password-policies'
     | '/sudo-roles'
     | '/users'
+    | '/hosts/$collection/$dn'
+    | '/hosts/$collection/new'
+    | '/services/$collection/$dn'
+    | '/services/$collection/new'
+    | '/hosts/$collection'
+    | '/services/$collection'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/audit-logs'
     | '/login'
+    | '/admin/audit'
     | '/admin/configuration'
     | '/admin/directory'
     | '/admin/health'
@@ -395,6 +473,12 @@ export interface FileRouteTypes {
     | '/password-policies/'
     | '/sudo-roles/'
     | '/users/'
+    | '/hosts/$collection/$dn'
+    | '/hosts/$collection/new'
+    | '/services/$collection/$dn'
+    | '/services/$collection/new'
+    | '/hosts/$collection/'
+    | '/services/$collection/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -421,6 +505,12 @@ export interface RootRouteChildren {
   PasswordPoliciesIndexRoute: typeof PasswordPoliciesIndexRoute
   SudoRolesIndexRoute: typeof SudoRolesIndexRoute
   UsersIndexRoute: typeof UsersIndexRoute
+  HostsCollectionDnRoute: typeof HostsCollectionDnRoute
+  HostsCollectionNewRoute: typeof HostsCollectionNewRoute
+  ServicesCollectionDnRoute: typeof ServicesCollectionDnRoute
+  ServicesCollectionNewRoute: typeof ServicesCollectionNewRoute
+  HostsCollectionIndexRoute: typeof HostsCollectionIndexRoute
+  ServicesCollectionIndexRoute: typeof ServicesCollectionIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -458,6 +548,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/configuration': {
@@ -642,10 +739,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hosts/$collection/': {
+      id: '/hosts/$collection/'
+      path: '/hosts/$collection'
+      fullPath: '/hosts/$collection/'
+      preLoaderRoute: typeof HostsCollectionIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hosts/$collection/$dn': {
+      id: '/hosts/$collection/$dn'
+      path: '/hosts/$collection/$dn'
+      fullPath: '/hosts/$collection/$dn'
+      preLoaderRoute: typeof HostsCollectionDnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hosts/$collection/new': {
+      id: '/hosts/$collection/new'
+      path: '/hosts/$collection/new'
+      fullPath: '/hosts/$collection/new'
+      preLoaderRoute: typeof HostsCollectionNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services/$collection/': {
+      id: '/services/$collection/'
+      path: '/services/$collection'
+      fullPath: '/services/$collection/'
+      preLoaderRoute: typeof ServicesCollectionIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services/$collection/$dn': {
+      id: '/services/$collection/$dn'
+      path: '/services/$collection/$dn'
+      fullPath: '/services/$collection/$dn'
+      preLoaderRoute: typeof ServicesCollectionDnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services/$collection/new': {
+      id: '/services/$collection/new'
+      path: '/services/$collection/new'
+      fullPath: '/services/$collection/new'
+      preLoaderRoute: typeof ServicesCollectionNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminAuditRoute: typeof AdminAuditRoute
   AdminConfigurationRoute: typeof AdminConfigurationRoute
   AdminDirectoryRoute: typeof AdminDirectoryRoute
   AdminHealthRoute: typeof AdminHealthRoute
@@ -657,6 +797,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAuditRoute: AdminAuditRoute,
   AdminConfigurationRoute: AdminConfigurationRoute,
   AdminDirectoryRoute: AdminDirectoryRoute,
   AdminHealthRoute: AdminHealthRoute,
@@ -693,6 +834,12 @@ const rootRouteChildren: RootRouteChildren = {
   PasswordPoliciesIndexRoute: PasswordPoliciesIndexRoute,
   SudoRolesIndexRoute: SudoRolesIndexRoute,
   UsersIndexRoute: UsersIndexRoute,
+  HostsCollectionDnRoute: HostsCollectionDnRoute,
+  HostsCollectionNewRoute: HostsCollectionNewRoute,
+  ServicesCollectionDnRoute: ServicesCollectionDnRoute,
+  ServicesCollectionNewRoute: ServicesCollectionNewRoute,
+  HostsCollectionIndexRoute: HostsCollectionIndexRoute,
+  ServicesCollectionIndexRoute: ServicesCollectionIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

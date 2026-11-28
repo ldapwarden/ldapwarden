@@ -41,10 +41,14 @@ type ScheduledTasksConfig struct {
 }
 
 type AppConfig struct {
-	AdminGroup        string
-	Organization      string
-	PublicURL         string
-	Modules           []string // High-level modules: users, groups, sudo, policies, netgroups
+	AdminGroup   string
+	Organization string
+	PublicURL    string
+	Modules      []string // High-level modules: users, groups, sudo, policies, netgroups, services, hosts
+	// Collections are the tabs: LDAPWARDEN_COLLECTIONS_FILE, or derived from
+	// Modules and the LDAP_*_OU settings. Modules and the OUs are written back
+	// from them, so both views always agree. See collections.go.
+	Collections       []Collection
 	UsersObjects      []string // LDAP objectClasses for users
 	GroupsObjects     []string // LDAP objectClasses for groups
 	AuditNotifyEmails []string // Recipients for per-change audit emails (empty disables the feature)
@@ -86,6 +90,10 @@ type LDAPConfig struct {
 	// mixing them in one OU works, but makes every listing pay for the other's
 	// entries.
 	NetgroupOU string
+	// ServiceOUs and HostOUs are the bases of the services and hosts
+	// collections, of which there can be several. Set from the collections.
+	ServiceOUs []string
+	HostOUs    []string
 	// DefaultPolicyDN names the password policy the directory applies to entries
 	// that carry no pwdPolicySubentry of their own — i.e. what olcPPolicyDefault
 	// is set to on the ppolicy overlay.
@@ -208,6 +216,9 @@ func Load() (*Config, error) {
 			TokensCleanup:       getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_TOKENS_CLEANUP", "17 * * * *"),
 			LockoutScan:         getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_LOCKOUT_SCAN", "*/5 * * * *"),
 		},
+	}
+	if err := loadCollections(cfg); err != nil {
+		l.errs = append(l.errs, err)
 	}
 	return cfg, errors.Join(l.errs...)
 }

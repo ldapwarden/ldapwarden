@@ -1,10 +1,27 @@
-import type { AuditLog } from './api'
+import type { AuditLog, Collection } from './api'
+import { collectionForDN } from './collections'
 import { encodeDN } from './utils'
+
+/** Where an audit row's resource lives: a route and its parameters. */
+export interface ResourceLink {
+  to: string
+  params: { dn: string; collection?: string }
+}
 
 // resourceLink maps an entry back to the page for its resource. Deletions get no
 // link: the entry is precisely the record that the target no longer exists.
-export function resourceLink(log: AuditLog): { to: string; dn: string } | null {
+//
+// Service accounts and hosts live in collections, of which there can be several:
+// the DN says which one, so the collections are needed to build their link.
+export function resourceLink(log: AuditLog, collections: Collection[] = []): ResourceLink | null {
   if (!log.resourceDn || log.action.includes('delete')) return null
+  const dn = encodeDN(log.resourceDn)
+  if (log.resourceType === 'service' || log.resourceType === 'host') {
+    const kind = log.resourceType === 'service' ? 'services' : 'hosts'
+    const collection = collectionForDN(collections, log.resourceDn, kind)
+    if (!collection) return null
+    return { to: `/${kind}/$collection/$dn`, params: { dn, collection: collection.key } }
+  }
   const route: Record<string, string> = {
     user: '/users/$dn',
     group: '/groups/$dn',
@@ -13,5 +30,5 @@ export function resourceLink(log: AuditLog): { to: string; dn: string } | null {
     netgroup: '/netgroups/$dn',
   }
   const to = route[log.resourceType]
-  return to ? { to, dn: encodeDN(log.resourceDn) } : null
+  return to ? { to, params: { dn } } : null
 }

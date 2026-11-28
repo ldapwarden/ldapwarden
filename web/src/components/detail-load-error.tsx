@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { BackToList } from '@/components/back-to-list'
-import { recallListSearch, type ListPath } from '@/lib/list-memory'
+import { recallListSearch, type ListParams, type ListPath } from '@/lib/list-memory'
 
 /**
  * What a detail page shows when its entry cannot be loaded.
@@ -19,11 +19,14 @@ export function DetailLoadError({
   noun,
   list,
   listLabel,
+  params,
 }: {
   error: Error | null
   /** "user", "group", … */
   noun: string
   list: ListPath
+  /** The collection, for a services or hosts list. */
+  params?: ListParams
   /** "users", "groups", … */
   listLabel: string
 }) {
@@ -34,7 +37,7 @@ export function DetailLoadError({
   if (!missing) {
     return (
       <div className="space-y-4">
-        <BackToList to={list} label={`Back to ${listLabel}`} />
+        <BackToList to={list} params={params} label={`Back to ${listLabel}`} />
         <Callout variant="error">
           Failed to load {noun}: {error?.message ?? 'no data returned'}
         </Callout>
@@ -53,7 +56,7 @@ export function DetailLoadError({
         moves it — or the {noun} was deleted since. Search the list for it.
       </p>
       <Button asChild className="mt-6">
-        <Link to={list} search={recallListSearch(list) as never}>
+        <Link to={list} params={params as never} search={recallListSearch(list, params) as never}>
           Back to {listLabel}
         </Link>
       </Button>

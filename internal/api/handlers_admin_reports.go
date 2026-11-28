@@ -226,6 +226,7 @@ func (s *Server) handleGetDirectoryHygiene(w http.ResponseWriter, r *http.Reques
 	report, err := s.ldapClient.DirectoryHygiene(time.Now(), ldap.HygieneOptions{
 		Sudo:      s.moduleEnabled("sudo"),
 		Netgroups: s.moduleEnabled("netgroups") && s.ldapClient.Capabilities().Netgroups,
+		Hosts:     s.moduleEnabled("hosts"),
 	})
 	if err != nil {
 		writeServerError(w, r, "directory hygiene", err)

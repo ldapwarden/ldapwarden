@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CheckCircle, ChevronRight, RefreshCw } from 'lucide-react'
 import { api, type HygieneItem } from '@/lib/api'
 import { encodeDN } from '@/lib/utils'
+import { collectionForDN, useCollections } from '@/lib/collections'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -53,6 +54,20 @@ const FINDINGS: Record<string, { title: string; description: string }> = {
     title: 'Groups sharing a gidNumber',
     description: 'Members of either are members of both, as far as file permissions go.',
   },
+  duplicate_uid: {
+    title: 'Accounts sharing a uid',
+    description:
+      'A person and a service account, or two services, with one username. To NSS, sudo and memberUid they are one name: whichever is found first gets the other\'s groups and grants. The app refuses to create such a pair now.',
+  },
+  dangling_sudo_host: {
+    title: 'Sudo rules naming hosts that are not here',
+    description:
+      'sudoHost names a machine no host entry has as a name or an alias. Fine for a machine managed elsewhere; otherwise a typo, or a host that was removed.',
+  },
+  dangling_triple_host: {
+    title: 'Netgroups naming hosts that are not here',
+    description: 'A triple\'s host slot names a machine no host entry has as a name or an alias.',
+  },
   missing_primary_group: {
     title: 'Primary groups not in the directory',
     description:
@@ -68,6 +83,21 @@ const DETAIL_ROUTES = {
 } as const
 
 function ItemLink({ item }: { item: HygieneItem }) {
+  const collections = useCollections()
+  if (item.kind === 'service' || item.kind === 'host') {
+    // Several collections can hold either: the DN says which.
+    const collection = collectionForDN(collections, item.dn, item.kind === 'service' ? 'services' : 'hosts')
+    if (!collection) return <span className="font-medium">{item.name}</span>
+    return (
+      <Link
+        to={item.kind === 'service' ? '/services/$collection/$dn' : '/hosts/$collection/$dn'}
+        params={{ collection: collection.key, dn: encodeDN(item.dn) }}
+        className="font-medium hover:underline"
+      >
+        {item.name}
+      </Link>
+    )
+  }
   return (
     <Link to={DETAIL_ROUTES[item.kind]} params={{ dn: encodeDN(item.dn) }} className="font-medium hover:underline">
       {item.name}
@@ -103,9 +133,11 @@ function HygienePage() {
       ) : report ? (
         <>
           <p className="text-sm text-muted-foreground">
-            Scanned {report.scanned.users} accounts, {report.scanned.groups} groups
+            Scanned {report.scanned.users} accounts
+            {(report.scanned.services ?? 0) > 0 && <>, {report.scanned.services} service accounts</>}, {report.scanned.groups} groups
             {report.scanned.sudoRoles > 0 && <>, {report.scanned.sudoRoles} sudo roles</>}
-            {report.scanned.netgroups > 0 && <>, {report.scanned.netgroups} netgroups</>} —{' '}
+            {report.scanned.netgroups > 0 && <>, {report.scanned.netgroups} netgroups</>}
+            {(report.scanned.hosts ?? 0) > 0 && <>, {report.scanned.hosts} hosts</>} —{' '}
             {new Date(report.generatedAt).toLocaleString()}.
           </p>
 

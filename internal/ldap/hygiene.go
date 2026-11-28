@@ -3,6 +3,7 @@ package ldap
 import (
 	"errors"
 	"fmt"
+	"net"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,12 +30,18 @@ const (
 	HygieneNetgroupWrongSide    = "netgroup_wrong_side"
 	HygieneDanglingNestedNG     = "dangling_netgroup_member"
 	HygieneMissingPrimaryGroup  = "missing_primary_group"
+	HygieneDuplicateUID         = "duplicate_uid"
+	HygieneDanglingSudoHost     = "dangling_sudo_host"
+	HygieneDanglingTripleHost   = "dangling_triple_host"
 )
 
 // HygieneOptions says which collections exist in this deployment.
 type HygieneOptions struct {
 	Sudo      bool
 	Netgroups bool
+	// Hosts is set when the deployment manages hosts: only then is a host name
+	// that matches no entry worth reporting.
+	Hosts bool
 }
 
 // HygieneItem is one occurrence of a finding: the entry to open and the value
@@ -42,7 +49,7 @@ type HygieneOptions struct {
 type HygieneItem struct {
 	DN     string `json:"dn"`
 	Name   string `json:"name"`
-	Kind   string `json:"kind"` // "user", "group", "sudorole" or "netgroup": which page opens DN
+	Kind   string `json:"kind"` // "user", "service", "group", "sudorole", "netgroup" or "host": which page opens DN
 	Detail string `json:"detail"`
 }
 
@@ -59,9 +66,11 @@ type HygieneFinding struct {
 // from an empty directory.
 type HygieneScanned struct {
 	Users     int `json:"users"`
+	Services  int `json:"services"`
 	Groups    int `json:"groups"`
 	SudoRoles int `json:"sudoRoles"`
 	Netgroups int `json:"netgroups"`
+	Hosts     int `json:"hosts"`
 }
 
 // HygieneReport is the result of one scan.
@@ -78,6 +87,9 @@ type hygieneUser struct {
 	DN, UID              string
 	UIDNumber, GIDNumber int
 	IsPosix              bool
+	// Service marks a service account: it holds a uid like a person, and that
+	// is all the checks need to know.
+	Service bool
 }
 
 type hygieneGroup struct {
@@ -96,6 +108,9 @@ type hygieneNetgroup struct {
 	DN, CN  string
 	Members []string
 	Kind    NetgroupKind
+	// TripleHosts are the host slots of its triples that name a host (not empty,
+	// not "-").
+	TripleHosts []string
 }
 
 type hygieneInput struct {
@@ -103,6 +118,9 @@ type hygieneInput struct {
 	groups    []hygieneGroup
 	sudoRoles []hygieneSudoRole
 	netgroups []hygieneNetgroup
+	// hostNames are every cn of every host entry, lower-cased.
+	hostNames map[string]bool
+	hostCount int
 	opts      HygieneOptions
 }
 
@@ -123,6 +141,15 @@ func (c *Client) DirectoryHygiene(now time.Time, opts HygieneOptions) (*HygieneR
 		})
 	if err != nil {
 		return nil, fmt.Errorf("read users: %w", err)
+	}
+
+	for _, base := range c.ServiceBaseDNs() {
+		err := c.scan(base, "(uid=*)", []string{"uid"}, func(e *ldap.Entry) {
+			in.users = append(in.users, hygieneUser{DN: e.DN, UID: e.GetAttributeValue("uid"), Service: true})
+		})
+		if err != nil {
+			skipped = append(skipped, fmt.Sprintf("services (%s): %v", base, err))
+		}
 	}
 
 	err = c.scan(c.GroupBaseDN(), "(objectClass=posixGroup)", []string{"cn", "gidNumber", "memberUid"},
@@ -157,7 +184,13 @@ func (c *Client) DirectoryHygiene(now time.Time, opts HygieneOptions) (*HygieneR
 			return c.scan(c.NetgroupBaseDN(), "(objectClass=nisNetgroup)", defaultNetgroupAttributes,
 				func(e *ldap.Entry) {
 					ng := entryToNetgroup(e)
-					in.netgroups = append(in.netgroups, hygieneNetgroup{DN: ng.DN, CN: ng.CN, Members: ng.Members, Kind: ng.Kind()})
+					item := hygieneNetgroup{DN: ng.DN, CN: ng.CN, Members: ng.Members, Kind: ng.Kind()}
+					for _, t := range ng.Triples {
+						if t.Host != "" && t.Host != NetgroupWildcard {
+							item.TripleHosts = append(item.TripleHosts, t.Host)
+						}
+					}
+					in.netgroups = append(in.netgroups, item)
 				})
 		})
 		// Without the netgroup list, every "+name" would read as dangling.
@@ -176,6 +209,26 @@ func (c *Client) DirectoryHygiene(now time.Time, opts HygieneOptions) (*HygieneR
 		in.opts.Sudo = ok
 	}
 
+	if opts.Hosts {
+		in.hostNames = map[string]bool{}
+		read := 0
+		for _, base := range c.HostBaseDNs() {
+			err := c.scan(base, "(cn=*)", []string{"cn"}, func(e *ldap.Entry) {
+				in.hostCount++
+				for _, cn := range e.GetAttributeValues("cn") {
+					in.hostNames[strings.ToLower(cn)] = true
+				}
+			})
+			if err != nil {
+				skipped = append(skipped, fmt.Sprintf("hosts (%s): %v", base, err))
+				continue
+			}
+			read++
+		}
+		// Without a host list, every host name would read as unknown.
+		in.opts.Hosts = read > 0
+	}
+
 	report := buildHygieneReport(in, now)
 	report.Skipped = append(report.Skipped, skipped...)
 	return report, nil
@@ -185,8 +238,8 @@ func buildHygieneReport(in hygieneInput, now time.Time) *HygieneReport {
 	report := &HygieneReport{
 		GeneratedAt: now,
 		Scanned: HygieneScanned{
-			Users: len(in.users), Groups: len(in.groups),
-			SudoRoles: len(in.sudoRoles), Netgroups: len(in.netgroups),
+			Groups: len(in.groups), SudoRoles: len(in.sudoRoles),
+			Netgroups: len(in.netgroups), Hosts: in.hostCount,
 		},
 		Findings: []HygieneFinding{},
 		Skipped:  []string{},
@@ -211,9 +264,37 @@ func buildHygieneReport(in hygieneInput, now time.Time) *HygieneReport {
 	// and so do NSS lookups on most systems. A false "dangling" for a reference
 	// that differs only by case would send someone to delete a working grant.
 	usersByUID := map[string]bool{}
+	byUID := map[string][]hygieneUser{}
 	for _, u := range in.users {
+		if u.Service {
+			report.Scanned.Services++
+		} else {
+			report.Scanned.Users++
+		}
 		if u.UID != "" {
 			usersByUID[strings.ToLower(u.UID)] = true
+			byUID[strings.ToLower(u.UID)] = append(byUID[strings.ToLower(u.UID)], u)
+		}
+	}
+
+	// One uid on two entries — a person and a service, say. The app refuses to
+	// create one now; these predate that, or came from elsewhere. To NSS, sudo
+	// and memberUid they are one name, and whichever is found first wins.
+	uids := make([]string, 0, len(byUID))
+	for uid := range byUID {
+		uids = append(uids, uid)
+	}
+	sort.Strings(uids)
+	for _, uid := range uids {
+		holders := byUID[uid]
+		if len(holders) < 2 {
+			continue
+		}
+		for _, u := range holders {
+			add(HygieneDuplicateUID, SeverityCritical, HygieneItem{
+				DN: u.DN, Name: u.UID, Kind: accountKind(u),
+				Detail: "uid also held by " + otherNames(holders, u.DN, func(h hygieneUser) (string, string) { return h.DN, h.DN }),
+			})
 		}
 	}
 	groupsByCN := map[string]bool{}
@@ -353,10 +434,43 @@ func buildHygieneReport(in hygieneInput, now time.Time) *HygieneReport {
 		}
 	}
 
+	if in.opts.Hosts {
+		unknownHost := func(name string) bool {
+			return !in.hostNames[strings.ToLower(name)] && !looksLikeAddressOrPattern(name)
+		}
+		if in.opts.Sudo {
+			for _, role := range sortedBy(in.sudoRoles, func(r hygieneSudoRole) string { return r.CN }) {
+				for _, raw := range role.Host {
+					value := strings.TrimPrefix(strings.TrimSpace(raw), "!")
+					if value == "" || value == "ALL" || strings.HasPrefix(value, "+") {
+						continue
+					}
+					if unknownHost(value) {
+						add(HygieneDanglingSudoHost, SeverityInfo, HygieneItem{
+							DN: role.DN, Name: role.CN, Kind: "sudorole", Detail: "sudoHost " + raw,
+						})
+					}
+				}
+			}
+		}
+		if in.opts.Netgroups {
+			for _, n := range sortedBy(in.netgroups, func(n hygieneNetgroup) string { return n.CN }) {
+				for _, host := range n.TripleHosts {
+					if unknownHost(host) {
+						add(HygieneDanglingTripleHost, SeverityInfo, HygieneItem{
+							DN: n.DN, Name: n.CN, Kind: "netgroup", Detail: "triple host " + host,
+						})
+					}
+				}
+			}
+		}
+	}
+
 	order := []string{
-		HygieneDuplicateUIDNumber, HygieneDanglingSudoUser, HygieneDanglingMemberUID,
+		HygieneDuplicateUID, HygieneDuplicateUIDNumber, HygieneDanglingSudoUser, HygieneDanglingMemberUID,
 		HygieneDanglingSudoGroup, HygieneDanglingSudoNetgroup, HygieneNetgroupWrongSide,
 		HygieneDanglingNestedNG, HygieneDuplicateGIDNumber, HygieneMissingPrimaryGroup,
+		HygieneDanglingSudoHost, HygieneDanglingTripleHost,
 	}
 	for _, code := range order {
 		if f, ok := findings[code]; ok {
@@ -364,6 +478,24 @@ func buildHygieneReport(in hygieneInput, now time.Time) *HygieneReport {
 		}
 	}
 	return report
+}
+
+func accountKind(u hygieneUser) string {
+	if u.Service {
+		return "service"
+	}
+	return "user"
+}
+
+// looksLikeAddressOrPattern reports a sudoHost or triple value that is not a
+// host name at all: an IP address, a network (192.0.2.0/24), or a shell
+// wildcard sudo expands itself. Those are never in the host list, and are not
+// dangling for it.
+func looksLikeAddressOrPattern(value string) bool {
+	if strings.ContainsAny(value, "*?[/") {
+		return true
+	}
+	return net.ParseIP(value) != nil
 }
 
 func sortedInts[V any](m map[int]V) []int {

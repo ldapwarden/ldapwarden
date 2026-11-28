@@ -6,6 +6,7 @@ import {
   KeyRound,
   LayoutDashboard,
   MonitorSmartphone,
+  ScrollText,
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react'
@@ -41,6 +42,7 @@ const NAV: { group?: string; items: AdminNavItem[] }[] = [
       { to: '/admin/passwords', label: 'Password report', icon: KeyRound },
       { to: '/admin/hygiene', label: 'Directory hygiene', icon: FileSearch },
       { to: '/admin/sessions', label: 'Sessions', icon: MonitorSmartphone },
+      { to: '/admin/audit', label: 'Audit log', icon: ScrollText },
     ],
   },
   {

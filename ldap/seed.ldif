@@ -283,3 +283,51 @@ description: On-call rotation, nests ops
 nisNetgroupTriple: (,asmith,)
 memberNisNetgroup: ops
 
+
+# Service accounts: account + simpleSecurityObject, a uid and a password,
+# nothing personal and nothing POSIX. The password is hashed on the way in
+# (olcPPolicyHashCleartext), like the people's.
+dn: ou=services,dc=example,dc=org
+objectClass: organizationalUnit
+ou: services
+description: Service accounts
+
+dn: uid=svc-backup,ou=services,dc=example,dc=org
+objectClass: account
+objectClass: simpleSecurityObject
+uid: svc-backup
+description: Nightly backup job
+host: web01
+userPassword: backup123
+
+dn: uid=svc-monitoring,ou=services,dc=example,dc=org
+objectClass: account
+objectClass: simpleSecurityObject
+uid: svc-monitoring
+description: Monitoring probe, binds to read the directory
+userPassword: monitoring123
+
+# Hosts: device + ipHost, named by cn. web01 and web02 are the machines the
+# web-servers netgroup names.
+dn: ou=hosts,dc=example,dc=org
+objectClass: organizationalUnit
+ou: hosts
+description: Machines
+
+dn: cn=web01,ou=hosts,dc=example,dc=org
+objectClass: device
+objectClass: ipHost
+cn: web01
+cn: web01.example.org
+ipHostNumber: 192.0.2.11
+description: Front-end web server
+l: Paris
+
+dn: cn=web02,ou=hosts,dc=example,dc=org
+objectClass: device
+objectClass: ipHost
+cn: web02
+cn: web02.example.org
+ipHostNumber: 192.0.2.12
+description: Front-end web server
+l: Paris

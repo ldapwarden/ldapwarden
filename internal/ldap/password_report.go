@@ -1,6 +1,7 @@
 package ldap
 
 import (
+	"errors"
 	"sort"
 	"time"
 
@@ -28,8 +29,10 @@ const (
 
 // ReportAccount is one account a finding lists.
 type ReportAccount struct {
-	DN          string `json:"dn"`
-	UID         string `json:"uid"`
+	DN  string `json:"dn"`
+	UID string `json:"uid"`
+	// Kind is "user" or "service": which page opens DN.
+	Kind        string `json:"kind"`
 	DisplayName string `json:"displayName,omitempty"`
 	// Detail is what makes this account part of the finding: the scheme, the
 	// date of the last change.
@@ -97,6 +100,7 @@ var passwordReportAttributes = []string{
 type passwordFacts struct {
 	DN          string
 	UID         string
+	Service     bool
 	DisplayName string
 	Hashes      []PasswordHash
 	HasNTHash   bool
@@ -124,7 +128,8 @@ func entryToPasswordFacts(entry *ldap.Entry) passwordFacts {
 	return facts
 }
 
-// PasswordReport examines every account under the user base.
+// PasswordReport examines every account: the people base, and every services
+// collection, whose passwords are as much a way in.
 func (c *Client) PasswordReport(now time.Time, maxAgeDays int) (*PasswordReport, error) {
 	var accounts []passwordFacts
 	err := c.scan(c.UserBaseDN(), userFilter, passwordReportAttributes, func(entry *ldap.Entry) {
@@ -132,6 +137,17 @@ func (c *Client) PasswordReport(now time.Time, maxAgeDays int) (*PasswordReport,
 	})
 	if err != nil {
 		return nil, err
+	}
+	for _, base := range c.ServiceBaseDNs() {
+		err := c.scan(base, "(uid=*)", passwordReportAttributes, func(entry *ldap.Entry) {
+			facts := entryToPasswordFacts(entry)
+			facts.Service = true
+			accounts = append(accounts, facts)
+		})
+		var missing *MissingBaseError
+		if err != nil && !errors.As(err, &missing) {
+			return nil, err
+		}
 	}
 	return buildPasswordReport(accounts, now, maxAgeDays), nil
 }
@@ -157,8 +173,12 @@ func buildPasswordReport(accounts []passwordFacts, now time.Time, maxAgeDays int
 		}
 		f.Count++
 		if len(f.Accounts) < reportAccountLimit {
+			kind := "user"
+			if account.Service {
+				kind = "service"
+			}
 			f.Accounts = append(f.Accounts, ReportAccount{
-				DN: account.DN, UID: account.UID, DisplayName: account.DisplayName, Detail: detail,
+				DN: account.DN, UID: account.UID, Kind: kind, DisplayName: account.DisplayName, Detail: detail,
 			})
 		} else {
 			f.Truncated = true

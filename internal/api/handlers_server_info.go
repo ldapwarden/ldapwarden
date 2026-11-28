@@ -17,6 +17,9 @@ type serverInfoResponse struct {
 	UsersObjects  []string             `json:"usersObjects"`
 	GroupsObjects []string             `json:"groupsObjects"`
 	Capabilities  CapabilitiesResponse `json:"capabilities"`
+	// Collections are the tabs: label, kind, base and object classes. The base
+	// DN is not privileged — every entry's DN shows it.
+	Collections []collectionResponse `json:"collections"`
 }
 
 // handleGetServerInfo answers for any authenticated session, with no permission
@@ -50,5 +53,6 @@ func (s *Server) handleGetServerInfo(w http.ResponseWriter, r *http.Request) {
 			PolicyEnforcement:        string(capabilities.PolicyEnforcement),
 			NetgroupsSupported:       capabilities.Netgroups,
 		},
+		Collections: s.collectionsResponse(),
 	})
 }

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, RefreshCw } from 'lucide-react'
 import { api, type PasswordReport } from '@/lib/api'
 import { encodeDN } from '@/lib/utils'
+import { collectionForDN, useCollections } from '@/lib/collections'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
@@ -246,17 +247,7 @@ function ReportBody({
                       <ul className="divide-y text-sm">
                         {finding.accounts.map((account) => (
                           <li key={account.dn} className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
-                            <Link
-                              to="/users/$dn"
-                              params={{ dn: encodeDN(account.dn) }}
-                              search={{ tab: 'security' }}
-                              className="font-medium hover:underline"
-                            >
-                              {account.uid}
-                              {account.displayName && (
-                                <span className="ml-2 font-normal text-muted-foreground">{account.displayName}</span>
-                              )}
-                            </Link>
+                            <AccountLink account={account} />
                             {account.detail && (
                               <span className="text-xs text-muted-foreground">
                                 {finding.code === 'stale' ? new Date(account.detail).toLocaleDateString() : account.detail}
@@ -281,6 +272,31 @@ function ReportBody({
 
       <p className="text-xs text-muted-foreground">Generated {new Date(report.generatedAt).toLocaleString()}.</p>
     </>
+  )
+}
+
+function AccountLink({ account }: { account: PasswordReport['findings'][number]['accounts'][number] }) {
+  const collections = useCollections()
+  if (account.kind === 'service') {
+    const collection = collectionForDN(collections, account.dn, 'services')
+    return collection ? (
+      <Link
+        to="/services/$collection/$dn"
+        params={{ collection: collection.key, dn: encodeDN(account.dn) }}
+        className="font-medium hover:underline"
+      >
+        {account.uid}
+        <span className="ml-2 font-normal text-muted-foreground">service account</span>
+      </Link>
+    ) : (
+      <span className="font-medium">{account.uid}</span>
+    )
+  }
+  return (
+    <Link to="/users/$dn" params={{ dn: encodeDN(account.dn) }} search={{ tab: 'security' }} className="font-medium hover:underline">
+      {account.uid}
+      {account.displayName && <span className="ml-2 font-normal text-muted-foreground">{account.displayName}</span>}
+    </Link>
   )
 }
 

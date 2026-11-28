@@ -1,0 +1,43 @@
+# LDAPWARDEN_COLLECTIONS_FILE: the tabs of the navigation, one per collection.
+#
+# key            stable identifier, used in URLs and the API (lower case)
+# kind           what the entries are, and so which code manages them:
+#                people, groups, sudo, netgroups, policies (once each),
+#                services, hosts (as many as needed)
+# label          what the navigation shows (defaults per kind)
+# base           relative to LDAP_BASE_DN, like the LDAP_*_OU settings
+# objectClasses  what an entry is created with; for people and groups, also
+#                which sections the detail page shows (defaults per kind)
+#
+# JSON is valid YAML, so a .json file works too. Setting this file together
+# with LDAPWARDEN_MODULES, LDAPWARDEN_*_OBJECTS or an LDAP_*_OU setting is
+# refused at startup: the file replaces them.
+collections:
+  - key: people
+    kind: people
+    label: People
+    base: ou=People
+    objectClasses: [inetOrgPerson, posixAccount, ldapPublicKey, shadowAccount]
+  - key: groups
+    kind: groups
+    base: ou=Groups
+    objectClasses: [posixGroup]
+  - key: services
+    kind: services
+    label: Services
+    base: ou=services
+    objectClasses: [account, simpleSecurityObject]
+  - key: hosts
+    kind: hosts
+    base: ou=hosts
+    objectClasses: [device, ipHost]
+  - key: sudo
+    kind: sudo
+    base: ou=sudoers
+  - key: netgroups
+    kind: netgroups
+    base: ou=netgroups
+  - key: policies
+    kind: policies
+    label: Policies
+    base: ou=policies

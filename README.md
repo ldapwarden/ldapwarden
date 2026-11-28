@@ -340,6 +340,15 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 - `policies` — Password policies (requires ppolicy overlay)
 - `netgroups` — Netgroup management (requires `nis.schema`); the tab hides
   itself on a directory that does not declare `nisNetgroup`
+- `services` — Service accounts (`account` + `simpleSecurityObject`, under
+  `LDAP_SERVICES_OU`, default `ou=services`): a uid and a password, locking,
+  expiry and a password policy, nothing personal or POSIX. Their uids share one
+  namespace with people's — creating either refuses a uid the other holds — and
+  they cannot sign in to LDAP Warden.
+- `hosts` — Machines (`device` + `ipHost`, under `LDAP_HOSTS_OU`, default
+  `ou=hosts`): names, aliases and addresses, and on each host the netgroups and
+  sudo rules that reach it. The hygiene report then also checks the host names
+  used in `sudoHost` and netgroup triples.
 
 > **Directory schema prerequisites.** The `sudo` and `policies` modules need
 > the corresponding schema loaded **on your LDAP server** — the bundled compose
@@ -377,6 +386,19 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 **`LDAPWARDEN_GROUPS_OBJECTS`** controls which group attribute tabs appear:
 - `posixGroup` — Standard POSIX group attributes
 - `sambaGroupMapping` — Samba tab (Windows/Samba integration)
+
+#### Collections file
+
+Instead of the module list and the per-module settings, the tabs can be
+described in one file named by **`LDAPWARDEN_COLLECTIONS_FILE`** (YAML or
+JSON). Each collection has a `key` (used in URLs), a `kind` (`people`,
+`groups`, `sudo`, `netgroups`, `policies` — once each — or `services`, `hosts`,
+as many as needed), a `label`, a `base` relative to `LDAP_BASE_DN` and its
+`objectClasses`. The kind decides what the tab can do; the rest is yours. See
+[`docs/collections.example.yaml`](docs/collections.example.yaml).
+
+Setting the file together with `LDAPWARDEN_MODULES`, `LDAPWARDEN_*_OBJECTS` or
+any `LDAP_*_OU` setting is refused at startup: the file replaces them.
 
 #### Audit notifications
 

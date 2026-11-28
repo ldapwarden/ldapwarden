@@ -606,8 +606,24 @@ export const ServerInfoSchema = z.object({
     policyEnforcement: z.string().optional(),
     netgroupsSupported: z.boolean().optional(),
   }),
+  // The tabs: what each one manages, where, and under which label. See
+  // internal/config/collections.go.
+  collections: z.array(z.lazy(() => CollectionSchema)).nullish().transform((v) => v ?? []),
 })
 export type ServerInfo = z.infer<typeof ServerInfoSchema>
+
+export const CollectionKindSchema = z.enum(['people', 'groups', 'sudo', 'netgroups', 'policies', 'services', 'hosts'])
+export type CollectionKind = z.infer<typeof CollectionKindSchema>
+
+export const CollectionSchema = z.object({
+  key: z.string(),
+  kind: CollectionKindSchema,
+  label: z.string(),
+  // Full DN, so an entry's DN can be matched to its collection.
+  base: z.string(),
+  objectClasses: z.array(z.string()).nullish().transform((v) => v ?? []),
+})
+export type Collection = z.infer<typeof CollectionSchema>
 
 export const NetgroupTripleSchema = z.object({
   // Any slot may be empty, and empty means "any" — never "none". A netgroup
@@ -926,6 +942,85 @@ export const ScheduledTasksConfigSchema = z.object({
   lockoutScan: ConfigValueSchema,
 })
 
+// --- Service accounts and hosts ---------------------------------------------
+
+export const ServiceListItemSchema = z.object({
+  dn: z.string(),
+  uid: z.string(),
+  description: z.string().optional(),
+  pwdEndTime: z.string().optional(),
+  lockout: LockoutSchema.optional(),
+})
+export type ServiceListItem = z.infer<typeof ServiceListItemSchema>
+
+export const ServicesResponseSchema = z.object({
+  data: z.array(ServiceListItemSchema).nullish().transform((v) => v ?? []),
+  total: z.number(),
+  truncated: z.boolean().optional(),
+})
+
+export const ServiceSchema = z.object({
+  dn: z.string(),
+  uid: z.string(),
+  description: z.string().optional(),
+  host: z.array(z.string()).nullish().transform((v) => v ?? []),
+  objectClasses: z.array(z.string()).nullish().transform((v) => v ?? []),
+  hasPassword: z.boolean(),
+  passwordHashes: z.array(PasswordHashSchema).optional(),
+  pwdAccountLockedTime: z.string().optional(),
+  pwdEndTime: z.string().optional(),
+  pwdChangedTime: z.string().optional(),
+  pwdFailureTime: z.array(z.string()).optional(),
+  pwdReset: z.boolean().optional(),
+  pwdPolicySubentry: z.string().optional(),
+  lockout: LockoutSchema.optional(),
+})
+export type Service = z.infer<typeof ServiceSchema>
+
+export const ServiceUsageSchema = z.object({
+  groups: z.array(z.object({ dn: z.string(), cn: z.string() })).nullish().transform((v) => v ?? []),
+  sudoRoles: z
+    .array(z.object({ dn: z.string(), cn: z.string(), via: z.array(z.string()).nullish().transform((v) => v ?? []) }))
+    .nullish()
+    .transform((v) => v ?? []),
+  netgroups: z.array(z.object({ cn: z.string(), direct: z.boolean() })).nullish().transform((v) => v ?? []),
+})
+export type ServiceUsage = z.infer<typeof ServiceUsageSchema>
+
+export const HostSchema = z.object({
+  dn: z.string(),
+  cn: z.string(),
+  aliases: z.array(z.string()).nullish().transform((v) => v ?? []),
+  ipHostNumber: z.array(z.string()).nullish().transform((v) => v ?? []),
+  description: z.string().optional(),
+  l: z.string().optional(),
+  objectClasses: z.array(z.string()).nullish().transform((v) => v ?? []),
+})
+export type Host = z.infer<typeof HostSchema>
+
+export const HostsResponseSchema = z.object({
+  data: z.array(HostSchema).nullish().transform((v) => v ?? []),
+  total: z.number(),
+  truncated: z.boolean().optional(),
+})
+
+export const HostUsageSchema = z.object({
+  netgroups: z.array(z.object({ cn: z.string(), direct: z.boolean() })).nullish().transform((v) => v ?? []),
+  sudoRoles: z
+    .array(z.object({ dn: z.string(), cn: z.string(), via: z.array(z.string()).nullish().transform((v) => v ?? []) }))
+    .nullish()
+    .transform((v) => v ?? []),
+})
+export type HostUsage = z.infer<typeof HostUsageSchema>
+
+export interface HostInput {
+  cn?: string
+  aliases: string[]
+  ipHostNumber: string[]
+  description: string
+  l: string
+}
+
 // --- Admin overview and reports ---------------------------------------------
 
 export const FindingSeveritySchema = z.enum(['critical', 'warning', 'info'])
@@ -962,6 +1057,7 @@ export type AdminHealth = z.infer<typeof AdminHealthSchema>
 export const ReportAccountSchema = z.object({
   dn: z.string(),
   uid: z.string(),
+  kind: z.enum(['user', 'service']).optional(),
   displayName: z.string().optional(),
   detail: z.string().optional(),
 })
@@ -989,14 +1085,21 @@ export type PasswordReport = z.infer<typeof PasswordReportSchema>
 export const HygieneItemSchema = z.object({
   dn: z.string(),
   name: z.string(),
-  kind: z.enum(['user', 'group', 'sudorole', 'netgroup']),
+  kind: z.enum(['user', 'service', 'group', 'sudorole', 'netgroup', 'host']),
   detail: z.string(),
 })
 export type HygieneItem = z.infer<typeof HygieneItemSchema>
 
 export const HygieneReportSchema = z.object({
   generatedAt: z.string(),
-  scanned: z.object({ users: z.number(), groups: z.number(), sudoRoles: z.number(), netgroups: z.number() }),
+  scanned: z.object({
+    users: z.number(),
+    services: z.number().optional(),
+    groups: z.number(),
+    sudoRoles: z.number(),
+    netgroups: z.number(),
+    hosts: z.number().optional(),
+  }),
   findings: z.array(
     z.object({
       code: z.string(),
@@ -1319,6 +1422,45 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       }, GroupSchema),
+  },
+
+  // Service accounts and hosts, per collection: `collection` is its key.
+  services: {
+    list: (collection: string, params?: ListParams, signal?: AbortSignal) =>
+      fetchApi(`/services/${collection}${listQuery(params)}`, {}, ServicesResponseSchema, signal),
+    get: (collection: string, dn: string, signal?: AbortSignal) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}`, {}, ServiceSchema, signal),
+    usage: (collection: string, dn: string, signal?: AbortSignal) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}/usage`, {}, ServiceUsageSchema, signal),
+    create: (collection: string, data: { uid: string; description?: string; host?: string[]; password: string; pwdPolicySubentry?: string }) =>
+      fetchApi(`/services/${collection}/`, { method: 'POST', body: JSON.stringify(data) }, ServiceSchema),
+    update: (collection: string, dn: string, data: { description?: string; host?: string[]; pwdPolicySubentry?: string }) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}`, { method: 'PUT', body: JSON.stringify(data) }, ServiceSchema),
+    delete: (collection: string, dn: string) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}`, { method: 'DELETE' }, WarningsResultSchema),
+    lock: (collection: string, dn: string) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}/lock`, { method: 'POST' }, ServiceSchema),
+    unlock: (collection: string, dn: string) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}/unlock`, { method: 'POST' }, ServiceSchema),
+    setPassword: (collection: string, dn: string, password: string) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}/password`, { method: 'POST', body: JSON.stringify({ password }) }, ServiceSchema),
+    setExpiration: (collection: string, dn: string, expirationDate: string) =>
+      fetchApi(`/services/${collection}/${encodeURIComponent(dn)}/expiration`, { method: 'PUT', body: JSON.stringify({ expirationDate }) }, ServiceSchema),
+  },
+
+  hosts: {
+    list: (collection: string, params?: ListParams, signal?: AbortSignal) =>
+      fetchApi(`/hosts/${collection}${listQuery(params)}`, {}, HostsResponseSchema, signal),
+    get: (collection: string, dn: string, signal?: AbortSignal) =>
+      fetchApi(`/hosts/${collection}/${encodeURIComponent(dn)}`, {}, HostSchema, signal),
+    usage: (collection: string, dn: string, signal?: AbortSignal) =>
+      fetchApi(`/hosts/${collection}/${encodeURIComponent(dn)}/usage`, {}, HostUsageSchema, signal),
+    create: (collection: string, data: HostInput) =>
+      fetchApi(`/hosts/${collection}/`, { method: 'POST', body: JSON.stringify(data) }, HostSchema),
+    update: (collection: string, dn: string, data: HostInput) =>
+      fetchApi(`/hosts/${collection}/${encodeURIComponent(dn)}`, { method: 'PUT', body: JSON.stringify(data) }, HostSchema),
+    delete: (collection: string, dn: string) =>
+      fetchApi(`/hosts/${collection}/${encodeURIComponent(dn)}`, { method: 'DELETE' }, WarningsResultSchema),
   },
 
   netgroups: {

@@ -137,6 +137,16 @@ const (
 	ActionPasswordReport Action = "report.passwords"
 	// ActionSessionRevoke is an administrator ending someone's session.
 	ActionSessionRevoke Action = "session.revoke"
+	// Service accounts and hosts.
+	ActionServiceCreate   Action = "service.create"
+	ActionServiceUpdate   Action = "service.update"
+	ActionServiceDelete   Action = "service.delete"
+	ActionServiceLock     Action = "service.lock"
+	ActionServiceUnlock   Action = "service.unlock"
+	ActionServicePassword Action = "service.password"
+	ActionHostCreate      Action = "host.create"
+	ActionHostUpdate      Action = "host.update"
+	ActionHostDelete      Action = "host.delete"
 )
 
 type ResourceType string
@@ -150,6 +160,8 @@ const (
 	ResourceNetgroup  ResourceType = "netgroup"
 	ResourceDirectory ResourceType = "directory"
 	ResourceSession   ResourceType = "session"
+	ResourceService   ResourceType = "service"
+	ResourceHost      ResourceType = "host"
 )
 
 type LogEntry struct {

@@ -1124,6 +1124,76 @@ Content-Type: application/json
 
 ---
 
+## Service accounts
+
+One set of routes per configured services collection, `{collection}` being its
+key (`services` by default). A service account is `account` +
+`simpleSecurityObject`: a uid, a password, a description and the hosts it runs
+on. Every `{dn}` must lie inside the collection's base (`400` otherwise), so these
+routes cannot reach a person.
+
+| Method | Path | Permission |
+|--------|------|------------|
+| `GET` | `/api/services/{collection}/` | `users:read` — takes `search`, `sort` (`uid`, `description`), `order`, `limit`, `offset` |
+| `POST` | `/api/services/{collection}/` | `users:write` |
+| `GET` | `/api/services/{collection}/{dn}` | `users:read` |
+| `PUT` | `/api/services/{collection}/{dn}` | `users:write` — `description`, `host`, `pwdPolicySubentry`; absent fields are left alone |
+| `DELETE` | `/api/services/{collection}/{dn}` | `users:delete` |
+| `GET` | `/api/services/{collection}/{dn}/usage` | `users:read` — groups, sudo roles (with `via`) and netgroups naming its uid |
+| `POST` | `/api/services/{collection}/{dn}/lock`, `/unlock` | `users:write` |
+| `POST` | `/api/services/{collection}/{dn}/password` | `users:write` — `{"password": "..."}` |
+| `PUT` | `/api/services/{collection}/{dn}/expiration` | `users:write` — `{"expirationDate": "YYYY-MM-DD"}`, empty to clear |
+
+- **Creation requires a password** (`simpleSecurityObject` makes it mandatory). It
+  goes through the Password Modify operation, so the directory hashes it with its
+  own scheme; the entry is added with a random placeholder first, replaced at once.
+- **A uid is unique across people and every services collection.** NSS, sudo
+  and `memberUid` cannot tell two entries with one uid apart, so creating a
+  service with a person's uid — or the reverse, or renaming onto one — answers
+  `409`.
+- **Deleting** removes the uid's `memberUid`, `sudoUser` and netgroup triple
+  references, like deleting a person; what could not be cleaned is in `warnings`.
+- Lock, expiry and policy mean what they mean for people; the lockout scan covers
+  service accounts too.
+- The uid is immutable here. A service account cannot sign in to LDAP Warden.
+
+## Hosts
+
+One set of routes per configured hosts collection. A host is `device` + `ipHost`,
+named by its first `cn`; further `cn` values are aliases.
+
+| Method | Path | Permission |
+|--------|------|------------|
+| `GET` | `/api/hosts/{collection}/` | `groups:read` — takes `search`, `sort` (`cn`, `l`, `description`), `order`, `limit`, `offset` |
+| `POST` | `/api/hosts/{collection}/` | `groups:write` — `cn`, `aliases`, `ipHostNumber`, `description`, `l` |
+| `GET` | `/api/hosts/{collection}/{dn}` | `groups:read` |
+| `PUT` | `/api/hosts/{collection}/{dn}` | `groups:write` — the same fields but `cn` |
+| `DELETE` | `/api/hosts/{collection}/{dn}` | `groups:delete` |
+| `GET` | `/api/hosts/{collection}/{dn}/usage` | `groups:read` |
+
+- `ipHostNumber` is checked to be an IP address, and required when the
+  collection's classes include `ipHost` (`400` otherwise).
+- **Search runs in Go**: `ipHostNumber` has no substring matching rule, so a
+  directory-side filter would silently match nothing.
+- `usage` lists the netgroups whose triples name the host by any of its names
+  (nesting followed, `direct` false for the inherited ones) and the sudo roles
+  whose `sudoHost` reaches it, with `via`: one of its names, `ALL`, or a
+  `+netgroup` that contains it.
+- **Deleting reports, and does not remove,** the `sudoHost` values and triples
+  that still name the host: a name there may be a machine that exists outside the
+  directory.
+- The name is immutable here: nothing would follow a rename to `sudoHost` or the
+  triples.
+
+## Collections
+
+`GET /api/server-info` (any session) lists the configured collections — the
+tabs — with their `key`, `kind`, `label`, full `base` DN and `objectClasses`.
+They come from `LDAPWARDEN_COLLECTIONS_FILE`, or from `LDAPWARDEN_MODULES` and the
+`LDAP_*_OU` settings. See `docs/collections.example.yaml`.
+
+---
+
 ## Netgroups
 
 `nisNetgroup` entries, from `nis.schema`. Governed by the **`groups:*`**
@@ -1835,8 +1905,8 @@ GET /api/admin/reports/passwords?maxAgeDays=365
 `report.passwords` *before* it runs — the answer lists the accounts easiest to break
 into — and refused when the audit log is unavailable.
 
-Scans every account under the user base (paged, so it is not cut at the server's
-size limit) and returns:
+Scans every account under the user base and every services collection (paged, so
+it is not cut at the server's size limit) and returns:
 
 - `accounts`, `withPassword` — zero `withPassword` with accounts present usually
   means an ACL hides `userPassword` from the bind identity;
@@ -1871,6 +1941,9 @@ are compared case-insensitively.
 | `dangling_netgroup_member` | warning | `memberNisNetgroup` naming no netgroup |
 | `duplicate_gid_number` | warning | Groups sharing a `gidNumber` |
 | `missing_primary_group` | info | An account's `gidNumber` matching no group |
+| `duplicate_uid` | critical | One uid on two accounts — a person and a service, say |
+| `dangling_sudo_host` | info | `sudoHost` naming no host entry (only with the hosts module; addresses, networks and wildcards are skipped) |
+| `dangling_triple_host` | info | A triple's host slot naming no host entry (only with the hosts module) |
 
 Sudo and netgroup checks run only when those modules are enabled (and the
 directory declares `nisNetgroup`). A collection whose base is missing is listed

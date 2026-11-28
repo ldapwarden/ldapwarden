@@ -222,7 +222,7 @@ func (s *Scheduler) auditLockout(ctx context.Context, triggeredBy string, accoun
 	}
 
 	_ = s.auditLog.LogWithActor(ctx, "system", triggeredBy, "",
-		audit.ActionUserLockout, audit.ResourceUser, account.DN, details)
+		audit.ActionUserLockout, lockoutResource(account), account.DN, details)
 }
 
 // lockoutRecipients returns who hears about a lockout: the audit notification
@@ -343,4 +343,13 @@ func lockoutEvent(account ldap.LockedAccount) mail.LockoutEvent {
 // different time zones can compare.
 func formatLockoutTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05 MST")
+}
+
+// lockoutResource is the audit resource type of a locked account, so the audit
+// log links a service account to its own page.
+func lockoutResource(account ldap.LockedAccount) audit.ResourceType {
+	if account.Service {
+		return audit.ResourceService
+	}
+	return audit.ResourceUser
 }

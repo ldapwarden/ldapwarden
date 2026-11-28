@@ -3,6 +3,7 @@ package ldap
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // NetgroupMember is one name a netgroup contributes, with where it came from.
@@ -259,6 +260,28 @@ func (r *netgroupResolver) membershipsForUser(uid string) ([]NetgroupMembership,
 	if uid == "" {
 		return nil, nil
 	}
+	return r.membershipsMatching(func(triple NetgroupTriple) bool { return triple.NamesUser(uid) })
+}
+
+// membershipsForHost is membershipsForUser for the host slot, over every name
+// the host goes by. Host names compare case-insensitively, as DNS does.
+func (r *netgroupResolver) membershipsForHost(names []string) ([]NetgroupMembership, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	return r.membershipsMatching(func(triple NetgroupTriple) bool {
+		for _, n := range names {
+			if n != "" && strings.EqualFold(triple.Host, n) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// membershipsMatching walks up from the netgroups whose own triples satisfy
+// match. See membershipsForUser.
+func (r *netgroupResolver) membershipsMatching(match func(NetgroupTriple) bool) ([]NetgroupMembership, error) {
 	if err := r.load(); err != nil {
 		return nil, err
 	}
@@ -267,7 +290,7 @@ func (r *netgroupResolver) membershipsForUser(uid string) ([]NetgroupMembership,
 	var queue []string
 	for name, netgroup := range r.byName {
 		for _, triple := range netgroup.Triples {
-			if triple.NamesUser(uid) {
+			if match(triple) {
 				// Direct: this netgroup's own triples name the user.
 				found[name] = true
 				queue = append(queue, name)

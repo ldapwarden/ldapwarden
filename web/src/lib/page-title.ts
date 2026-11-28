@@ -8,8 +8,9 @@ const SECTIONS: Record<string, string> = {
   'sudo-roles': 'Sudo Roles',
   netgroups: 'Netgroups',
   'password-policies': 'Password Policies',
-  'audit-logs': 'Audit Logs',
   admin: 'Administration',
+  services: 'Services',
+  hosts: 'Hosts',
   login: 'Sign in',
   'reset-password': 'Reset password',
 }
@@ -28,6 +29,7 @@ const ADMIN_PAGES: Record<string, string> = {
   health: 'Health',
   tasks: 'Scheduled tasks',
   configuration: 'Configuration',
+  audit: 'Audit log',
 }
 
 /**
@@ -40,7 +42,11 @@ const ADMIN_PAGES: Record<string, string> = {
  * setting it would be overwritten by the root's anyway.
  */
 export function pageTitle(pathname: string): string {
-  const [seg, sub] = pathname.split('/').filter(Boolean)
+  const parts = pathname.split('/').filter(Boolean)
+  // Services and hosts are per collection: /services/<collection>/<dn>, so the
+  // entry is one segment further down.
+  if (parts[0] === 'services' || parts[0] === 'hosts') parts.splice(1, 1)
+  const [seg, sub] = parts
   const section = seg ? SECTIONS[seg] : undefined
   if (!section) return APP_NAME
   if (!sub) return `${section} · ${APP_NAME}`

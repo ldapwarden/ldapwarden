@@ -44,7 +44,7 @@ internal/
   auth/              # Authentication & sessions
   rbac/              # Permission checks
   audit/             # Audit logging
-  config/            # Configuration
+  config/            # Configuration; collections.go is the tab model
   migrations/        # SQL migrations, embedded in the binary and applied
                      # by the integration tests from that same embed
 web/                 # React frontend
@@ -91,6 +91,9 @@ parameters the list endpoints accept.
 - `GET /api/netgroups/:dn/sudo-roles` - Sudo rules naming `+cn`, on either side
 - `GET /api/users/:dn/netgroups` - Netgroups reaching a user, direct or nested
 - `GET /api/schema` - LDAP schema
+- `GET/POST/PUT/DELETE /api/services/:collection` - Service accounts (account + simpleSecurityObject) of one collection; lock, unlock, password, expiration, usage
+- `GET/POST/PUT/DELETE /api/hosts/:collection` - Hosts (device + ipHost) of one collection; usage lists netgroups and sudo rules reaching it
+- `GET /api/server-info` - Build, modules, capabilities and the configured collections (any session)
 - `GET /api/audit-logs` - Audit logs (admin only), filterable by actor / resource / action / date range
 - `GET /api/audit-logs/export` - Audit logs as CSV, same filters
 - `GET /api/directory-changes` - Writes the directory logged (accesslog), each tagged `ldapwarden` / `policy` / `external`
@@ -229,6 +232,26 @@ MVP implemented with:
   The strength of a *new* password is estimated client-side by zxcvbn
   (`lib/password-strength.ts`), as advice: the directory enforces only its policy.
   A weak hash is replaced only when the password next changes.
+- **A tab is a collection: a kind, a base, a label, object classes.** The kind
+  (`people`, `groups`, `sudo`, `netgroups`, `policies`, `services`, `hosts`) decides
+  what the tab can do, because each comes with rules a generic form would lose;
+  the rest is configuration (`LDAPWARDEN_COLLECTIONS_FILE`, or derived from
+  `LDAPWARDEN_MODULES` and the `LDAP_*_OU` settings, which the collections write
+  back so both views agree). The first five appear once — the code behind them
+  assumes one base — while services and hosts can have several, and their routes
+  carry the collection key and refuse a DN outside it.
+- **People and service accounts share one uid namespace.** `checkUIDFree` refuses
+  a uid any of them holds, on create and on rename; the hygiene report flags the
+  pairs that predate it (`duplicate_uid`). Service accounts are `account` +
+  `simpleSecurityObject`: `simpleSecurityObject` makes `userPassword` mandatory on
+  the add, so `CreateService` writes a random placeholder and replaces it through
+  Password Modify at once. They cannot sign in to the app: `GetUserByLogin` reads
+  the people base only.
+- **A host's name is a string other entries hold.** `sudoHost` and triple host
+  slots name it with nothing tying them to the entry, so its cn is immutable and
+  deleting it reports those references rather than removing them — unlike a uid, a
+  host name there may designate a machine that exists outside the directory.
+  `ipHostNumber` has no substring rule: host search runs in Go.
 - **An LDIF export of `*` is not a backup.** `pwdAccountLockedTime`, `pwdEndTime`
   and `pwdPolicySubentry` are operational, so a restore from it unlocks every
   account. `ExportLDIF` asks for them by name; the NO-USER-MODIFICATION ones
@@ -266,10 +289,14 @@ MVP implemented with:
   The routes enforce the same: each section route's `beforeLoad` calls
   `requireModule()` and checks that permission, and `make test-e2e` fails when the
   UI offers something the API refuses, or hides something it allows.
+- Sections come from the collections (`useSections()` reads their labels, and adds
+  one section per services or hosts collection). Past five sections the navbar
+  shows icons only below 2xl, each with its label as tooltip and accessible name.
 - **The admin area is the navbar's cog icon** (`AdminLink`, with a dot for warnings
   from `/api/admin/attention`) and a main-menu entry below md — not an account-menu
   entry. Its pages live under `routes/admin/` and inherit the guard and sidebar of
-  `routes/admin.tsx`. The theme is chosen in the account menu (`ThemeSwitch`).
+  `routes/admin.tsx`. The audit log lives there too (`/admin/audit`; `/audit-logs`
+  redirects, filters kept). The theme is chosen in the account menu (`ThemeSwitch`).
 - A detail form ends in `<FormActions>`: Save is disabled until the form is dirty
   (the value `useSyncedForm` already returns for the unsaved-changes guard), and
   Discard puts the stored values back. An action that cannot be walked back —

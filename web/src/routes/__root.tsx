@@ -84,6 +84,10 @@ function RootComponent() {
   // set of visibility rules: see lib/sections.ts.
   const sections = useSections()
   const isAdmin = useIsAdmin()
+  // Past five sections (services and hosts collections add theirs), the labels
+  // no longer fit beside the search and account menu below 2xl: the bar shows
+  // icons, each with its label as tooltip and accessible name.
+  const compactNav = sections.length > 5
 
   const changePasswordMutation = useMutation({
     mutationFn: async () => {
@@ -231,11 +235,15 @@ function RootComponent() {
 
               <div className="hidden items-center gap-1 md:flex">
                 {sections.map(({ to, label, shortLabel, icon: Icon }) => (
-                  <Link key={to} to={to}>
+                  <Link key={to} to={to} aria-label={compactNav ? label : undefined}>
                     {({ isActive }) => (
-                      <Button variant={isActive ? 'secondary' : 'ghost'} size="sm" title={shortLabel ? label : undefined}>
-                        <Icon className="h-4 w-4 mr-1" />
-                        {shortLabel ?? label}
+                      <Button
+                        variant={isActive ? 'secondary' : 'ghost'}
+                        size="sm"
+                        title={compactNav || shortLabel ? label : undefined}
+                      >
+                        <Icon className={compactNav ? 'h-4 w-4 2xl:mr-1' : 'h-4 w-4 mr-1'} aria-hidden="true" />
+                        <span className={compactNav ? 'hidden 2xl:inline' : undefined}>{shortLabel ?? label}</span>
                       </Button>
                     )}
                   </Link>

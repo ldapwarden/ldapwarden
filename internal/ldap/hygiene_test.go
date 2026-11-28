@@ -1,6 +1,7 @@
 package ldap
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,5 +81,54 @@ func TestBuildHygieneReportSkipsNetgroupChecksWithoutNetgroups(t *testing.T) {
 	report := buildHygieneReport(in, time.Now())
 	if len(report.Findings) != 0 {
 		t.Fatalf("netgroup references reported without a netgroup list: %+v", report.Findings)
+	}
+}
+
+func TestBuildHygieneReportServicesAndHosts(t *testing.T) {
+	in := hygieneInput{
+		opts: HygieneOptions{Sudo: true, Netgroups: true, Hosts: true},
+		users: []hygieneUser{
+			{DN: "uid=backup,ou=People", UID: "backup"},
+			{DN: "uid=Backup,ou=services", UID: "Backup", Service: true},
+			{DN: "uid=monitor,ou=services", UID: "monitor", Service: true},
+		},
+		hostNames: map[string]bool{"web01": true, "web01.example.org": true},
+		hostCount: 1,
+		netgroups: []hygieneNetgroup{
+			{DN: "cn=web", CN: "web", Kind: NetgroupKindHosts, TripleHosts: []string{"WEB01", "db09"}},
+		},
+		sudoRoles: []hygieneSudoRole{{
+			DN: "cn=r", CN: "r",
+			// A service account is a valid sudoUser.
+			Users: []string{"monitor"},
+			Host:  []string{"ALL", "web01.example.org", "192.0.2.10", "10.0.0.0/8", "web*", "+web", "gone01"},
+		}},
+	}
+	report := buildHygieneReport(in, time.Now())
+
+	got := map[string][]string{}
+	for _, f := range report.Findings {
+		for _, item := range f.Items {
+			got[f.Code] = append(got[f.Code], item.Kind+" "+item.Name+": "+item.Detail)
+		}
+	}
+	want := map[string][]string{
+		HygieneDuplicateUID: {
+			"user backup: uid also held by uid=Backup,ou=services",
+			"service Backup: uid also held by uid=backup,ou=People",
+		},
+		HygieneDanglingSudoHost:   {"sudorole r: sudoHost gone01"},
+		HygieneDanglingTripleHost: {"netgroup web: triple host db09"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("findings = %q", got)
+	}
+	for code, items := range want {
+		if strings.Join(got[code], "|") != strings.Join(items, "|") {
+			t.Errorf("%s: got %q, want %q", code, got[code], items)
+		}
+	}
+	if report.Scanned.Users != 1 || report.Scanned.Services != 2 || report.Scanned.Hosts != 1 {
+		t.Errorf("scanned = %+v", report.Scanned)
 	}
 }

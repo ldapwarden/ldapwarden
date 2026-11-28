@@ -1,6 +1,7 @@
 package ldap
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -280,7 +281,11 @@ type LockedAccount struct {
 	UID         string
 	DisplayName string
 	Mail        string
-	Lockout     *Lockout
+	// Service marks a service account. A service locked out by failed binds is
+	// usually one whose stored password no longer matches the directory's — a
+	// broken job, not an intruder — and is just as worth hearing about.
+	Service bool
+	Lockout *Lockout
 	// LockedAt is the lock instant, parsed. Zero when the stored value is in no
 	// form this can read — which also makes it useless as an event identity, so
 	// callers that need one have to say so rather than substitute now().
@@ -306,13 +311,27 @@ type LockedAccount struct {
 // lockout nobody hears about — the one outcome this whole feature exists to
 // prevent. Locked entries are few, so reading them all costs nothing.
 func (c *Client) SelfLockedAccounts() ([]LockedAccount, bool, error) {
-	filter := fmt.Sprintf("(&(objectClass=inetOrgPerson)(%s=*))", lockAttr)
-	entries, truncated, err := c.SearchLimited(c.UserBaseDN(), filter, []string{
-		"dn", "uid", "cn", "displayName", "mail",
-		lockAttr, "pwdFailureTime", "pwdPolicySubentry",
-	})
+	attrs := []string{"dn", "uid", "cn", "displayName", "mail", lockAttr, "pwdFailureTime", "pwdPolicySubentry"}
+	entries, truncated, err := c.SearchLimited(c.UserBaseDN(),
+		fmt.Sprintf("(&(objectClass=inetOrgPerson)(%s=*))", lockAttr), attrs)
 	if err != nil {
 		return nil, false, fmt.Errorf("search locked accounts: %w", err)
+	}
+	services := map[string]bool{}
+	for _, base := range c.ServiceBaseDNs() {
+		found, cut, err := c.SearchLimited(base, fmt.Sprintf("(&(uid=*)(%s=*))", lockAttr), attrs)
+		if err != nil {
+			var missing *MissingBaseError
+			if errors.As(err, &missing) {
+				continue
+			}
+			return nil, false, fmt.Errorf("search locked service accounts: %w", err)
+		}
+		truncated = truncated || cut
+		for _, e := range found {
+			services[e.DN] = true
+		}
+		entries = append(entries, found...)
 	}
 
 	resolver := c.newLockoutResolver()
@@ -334,6 +353,7 @@ func (c *Client) SelfLockedAccounts() ([]LockedAccount, bool, error) {
 			UID:          entry.GetAttributeValue("uid"),
 			DisplayName:  displayName,
 			Mail:         entry.GetAttributeValue("mail"),
+			Service:      services[entry.DN],
 			Lockout:      lockout,
 			FailureTimes: parseFailureTimes(entry.GetAttributeValues("pwdFailureTime")),
 		}

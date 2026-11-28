@@ -59,7 +59,22 @@ const SECTIONS: Section[] = [
     create: { path: '/password-policies/new', label: 'New Password Policy', post: '/api/password-policies/' },
     selectAll: 'Select all password policies', detail: 'cn=default,ou=policies,dc=example,dc=org',
   },
-  { key: 'audit', label: 'Audit Logs', path: '/audit-logs', list: '/api/audit-logs?limit=1' },
+  // One collection each in the bundled stack (ldap/seed.ldif); the paths carry
+  // the collection key.
+  {
+    key: 'services', label: 'Services', path: '/services/services', module: 'services',
+    list: '/api/services/services/?limit=1',
+    create: { path: '/services/services/new', label: 'New Service', post: '/api/services/services/' },
+    detail: 'uid=svc-backup,ou=services,dc=example,dc=org',
+  },
+  {
+    key: 'hosts', label: 'Hosts', path: '/hosts/hosts', module: 'hosts',
+    list: '/api/hosts/hosts/?limit=1',
+    create: { path: '/hosts/hosts/new', label: 'New Host', post: '/api/hosts/hosts/' },
+    detail: 'cn=web01,ou=hosts,dc=example,dc=org',
+  },
+  // The audit log is an admin page now (/admin/audit), covered with the other
+  // admin pages below.
 ]
 
 // What the server says this session may do.
@@ -246,7 +261,7 @@ test('pages the session cannot use redirect when opened by URL', async ({ page, 
     if (!canCreate && section.importPath) refused.push(section.importPath)
   }
   if (!oracle.admin) {
-    refused.push('/admin', '/admin/passwords', '/admin/hygiene', '/admin/sessions', '/admin/health')
+    refused.push('/admin', '/admin/passwords', '/admin/hygiene', '/admin/sessions', '/admin/health', '/admin/audit', '/audit-logs')
   }
 
   for (const path of refused) {

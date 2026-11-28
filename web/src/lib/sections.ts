@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { KeyRound, Network, ScrollText, ShieldCheck, Users, UsersRound } from 'lucide-react'
+import { Bot, KeyRound, Network, Server, ShieldCheck, Users, UsersRound } from 'lucide-react'
 import { useAuth } from './auth'
 import { moduleAvailable, useServerInfo } from './use-server-info'
+import { collectionsOfKind, labelOf } from './collections'
 
 export interface SectionAction {
   to: string
@@ -19,7 +20,11 @@ export interface SectionAction {
  * itself redirects anyone who is not an admin. One list, one set of rules.
  */
 export interface Section {
-  key: 'users' | 'groups' | 'sudo' | 'netgroups' | 'policies' | 'audit'
+  /**
+   * The built-in sections by name; a services or hosts collection by
+   * "services:<key>" / "hosts:<key>", since there can be several.
+   */
+  key: 'users' | 'groups' | 'sudo' | 'netgroups' | 'policies' | `services:${string}` | `hosts:${string}`
   to: string
   label: string
   /** For the top bar, where six full labels do not fit beside the account menu. */
@@ -55,7 +60,7 @@ export function useSections(): Section[] {
       sections.push({
         key: 'users',
         to: '/users',
-        label: 'Users',
+        label: labelOf(info, 'people', 'Users'),
         icon: Users,
         create: hasPermission('users:write') ? { to: '/users/new', label: 'New User' } : undefined,
         import: hasPermission('users:write') ? { to: '/users/import', label: 'Import Users' } : undefined,
@@ -65,7 +70,7 @@ export function useSections(): Section[] {
       sections.push({
         key: 'groups',
         to: '/groups',
-        label: 'Groups',
+        label: labelOf(info, 'groups', 'Groups'),
         icon: UsersRound,
         create: hasPermission('groups:write') ? { to: '/groups/new', label: 'New Group' } : undefined,
         import: hasPermission('groups:write') ? { to: '/groups/import', label: 'Import Groups' } : undefined,
@@ -75,7 +80,7 @@ export function useSections(): Section[] {
       sections.push({
         key: 'sudo',
         to: '/sudo-roles',
-        label: 'Sudo Roles',
+        label: labelOf(info, 'sudo', 'Sudo Roles'),
         icon: ShieldCheck,
         create: hasPermission('users:write') ? { to: '/sudo-roles/new', label: 'New Sudo Role' } : undefined,
       })
@@ -86,7 +91,7 @@ export function useSections(): Section[] {
       sections.push({
         key: 'netgroups',
         to: '/netgroups',
-        label: 'Netgroups',
+        label: labelOf(info, 'netgroups', 'Netgroups'),
         icon: Network,
         create: hasPermission('groups:write') ? { to: '/netgroups/new', label: 'New Netgroup' } : undefined,
         import: hasPermission('groups:write') ? { to: '/netgroups/import', label: 'Import Netgroups' } : undefined,
@@ -96,7 +101,7 @@ export function useSections(): Section[] {
       sections.push({
         key: 'policies',
         to: '/password-policies',
-        label: 'Password Policies',
+        label: labelOf(info, 'policies', 'Password Policies'),
         shortLabel: 'Policies',
         icon: KeyRound,
         create: hasPermission('settings:write')
@@ -104,9 +109,40 @@ export function useSections(): Section[] {
           : undefined,
       })
     }
-    if (hasPermission('audit:read')) {
-      sections.push({ key: 'audit', to: '/audit-logs', label: 'Audit Logs', icon: ScrollText })
+    // Service accounts are accounts (users:*); hosts are infrastructure named
+    // from netgroups and sudo (groups:*, like netgroups). One section per
+    // collection, placed after the people and groups they sit beside.
+    const extra: Section[] = []
+    if (moduleAvailable('services', info) && hasPermission('users:read')) {
+      for (const c of collectionsOfKind(info, 'services')) {
+        extra.push({
+          key: `services:${c.key}`,
+          to: `/services/${c.key}`,
+          label: c.label,
+          icon: Bot,
+          create: hasPermission('users:write') ? { to: `/services/${c.key}/new`, label: `New ${singular(c.label)}` } : undefined,
+        })
+      }
     }
+    if (moduleAvailable('hosts', info) && hasPermission('groups:read')) {
+      for (const c of collectionsOfKind(info, 'hosts')) {
+        extra.push({
+          key: `hosts:${c.key}`,
+          to: `/hosts/${c.key}`,
+          label: c.label,
+          icon: Server,
+          create: hasPermission('groups:write') ? { to: `/hosts/${c.key}/new`, label: `New ${singular(c.label)}` } : undefined,
+        })
+      }
+    }
+    const afterGroups = sections.findIndex((section) => section.key === 'groups') + 1
+    sections.splice(afterGroups > 0 ? afterGroups : sections.length, 0, ...extra)
     return sections
   }, [info, hasPermission])
+}
+
+// "Services" -> "Service", for the create action's label. A label that is not a
+// plain plural is used as is: "New Robots" reads better than a wrong singular.
+function singular(label: string): string {
+  return /[^s]s$/i.test(label) ? label.slice(0, -1) : label
 }

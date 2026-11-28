@@ -8,6 +8,7 @@ import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { encodeDN } from '@/lib/utils'
 import { resourceLink } from '@/lib/audit-links'
+import { useCollections } from '@/lib/collections'
 import { useServerInfo } from '@/lib/use-server-info'
 import { actionTone, toneStyle, type Tone } from '@/lib/tones'
 import { taskCheckedLabel, taskLabel, taskNotifiedLabel } from '@/lib/scheduled-tasks'
@@ -296,7 +297,7 @@ function DashboardPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link to="/audit-logs">
+                  <Link to="/admin/audit">
                     <Button variant="outline" size="sm">
                       View the audit log
                     </Button>
@@ -447,9 +448,10 @@ function ListSkeleton({ rows }: { rows: number }) {
 // resource links to its page, as in the audit log, unless the entry records its
 // deletion.
 function ActivityTarget({ log }: { log: AuditLog }) {
+  const collections = useCollections()
   const name = log.details?.resourceName
   const target = typeof name === 'string' && name !== '' ? name : log.resourceDn
-  const link = resourceLink(log)
+  const link = resourceLink(log, collections)
   return (
     <span className="min-w-0 flex-1 truncate">
       {log.actorUid}
@@ -457,7 +459,7 @@ function ActivityTarget({ log }: { log: AuditLog }) {
         <>
           {' → '}
           {link ? (
-            <Link to={link.to} params={{ dn: link.dn }} className="hover:underline">
+            <Link to={link.to} params={link.params as never} className="hover:underline">
               {target}
             </Link>
           ) : (

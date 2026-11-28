@@ -12,7 +12,7 @@ export const serverInfoQuery = queryOptions({
   staleTime: Infinity,
 })
 
-export type Module = 'users' | 'groups' | 'sudo' | 'policies' | 'netgroups'
+export type Module = 'users' | 'groups' | 'sudo' | 'policies' | 'netgroups' | 'services' | 'hosts'
 
 /**
  * Whether a module's pages exist in this deployment: the operator enabled it,
