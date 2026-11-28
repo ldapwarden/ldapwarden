@@ -7,6 +7,8 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
+## Unreleased
+
 ## 2026.11.28.131726 — 2026-11-28
 
 Read **Upgrading** first if you run the bundled compose stack, or set
