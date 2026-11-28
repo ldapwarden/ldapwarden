@@ -62,6 +62,12 @@ func TestIntegration_Services_Lifecycle(t *testing.T) {
 	if !service.HasPassword || len(service.PasswordHashes) == 0 || service.PasswordHashes[0].Strength == ldap.HashCleartext {
 		t.Fatalf("password not hashed: %+v", service.PasswordHashes)
 	}
+	// The bundled stack hashes with Argon2 (ldap/config/password-hash.ldif). A
+	// volume built before that still hashes with {SSHA}: rebuild it, or apply the
+	// LDIF to it.
+	if service.PasswordHashes[0].Scheme != "ARGON2" {
+		t.Errorf("new password hashed as {%s}, want {ARGON2}", service.PasswordHashes[0].Scheme)
+	}
 	if err := env.LDAP.Bind(service.DN, password); err != nil {
 		t.Fatalf("bind with the password set at creation: %v", err)
 	}

@@ -80,10 +80,16 @@ EOF
 fi
 ldapmodify -Y EXTERNAL -H ldapi:/// -f /bootstrap/ppolicy-overlay.ldif
 
+# --- password hashing ---------------------------------------------------------
+#
+# Argon2id instead of slapd's default {SSHA}. Before the seed, so the seed's
+# passwords are hashed with it too.
+ldapmodify -Y EXTERNAL -H ldapi:/// -f /bootstrap/password-hash.ldif
+
 # --- seed ---------------------------------------------------------------------
 #
 # Added online, as the rootdn: the overlay hashes the cleartext userPassword
-# values on the way in (olcPPolicyHashCleartext), and binding as the rootdn
+# values on the way in (olcPPolicyHashCleartext, with the scheme set above), and binding as the rootdn
 # skips the quality checks that would otherwise reject a seed password.
 ldapadd -x -H ldapi:/// -D "${ADMIN_DN}" -w "${LDAP_ADMIN_PASSWORD}" -f /bootstrap/seed.ldif
 
@@ -103,6 +109,10 @@ ldapmodify -Y EXTERNAL -H ldapi:/// -f /bootstrap/accesslog.ldif
 ldapsearch -Y EXTERNAL -H ldapi:/// -b "cn=Subschema" -s base attributeTypes \
     | grep -q "'pwdEndTime'" \
     || { echo "pwdEndTime missing from the subschema: ppolicy overlay not active" >&2; exit 1; }
+# A seed account hashed with anything but Argon2 means the scheme did not apply.
+ldapsearch -x -H ldapi:/// -D "${ADMIN_DN}" -w "${LDAP_ADMIN_PASSWORD}" -b "${BASE_DN}" -LLL \
+    "(uid=admin)" userPassword | grep -q "^userPassword:: e0FSR09OMn0" \
+    || { echo "seed passwords are not hashed with {ARGON2}" >&2; exit 1; }
 # The overlay's own configuration, not cn=accesslog: that entry only appears
 # with the first write logged after the overlay is enabled.
 ldapsearch -Y EXTERNAL -H ldapi:/// -b "cn=config" "(olcOverlay=accesslog)" dn \

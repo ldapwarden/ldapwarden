@@ -387,6 +387,22 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 - `posixGroup` — Standard POSIX group attributes
 - `sambaGroupMapping` — Samba tab (Windows/Samba integration)
 
+#### Password hashing
+
+The bundled directory hashes passwords with **Argon2id** (`{ARGON2}`, OpenLDAP's
+`argon2` module) rather than slapd's default `{SSHA}`, a single round of salted
+SHA-1. To do the same on your own OpenLDAP 2.5+ directory:
+
+```bash
+ldapmodify -Y EXTERNAL -H ldapi:/// -f ldap/config/password-hash.ldif
+```
+
+Existing hashes cannot be converted without the password: they move to Argon2 as
+passwords change, which the password report (Administration → Password report)
+lets you follow. Without the `argon2` module, `{CRYPT}` with
+`olcPasswordCryptSaltFormat: $6$%.16s` (SHA-512 crypt) is the portable
+alternative.
+
 #### Collections file
 
 Instead of the module list and the per-module settings, the tabs can be

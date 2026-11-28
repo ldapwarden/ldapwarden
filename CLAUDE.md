@@ -264,7 +264,11 @@ MVP implemented with:
 - The bundled stack is OpenLDAP 2.6 built from `ldap/`, with the overlay and
   `olcPPolicyDefault` wired up — so integration tests exercise the real
   enforcement path, not the 422 fallback. It also carries the `accesslog`
-  overlay (`cn=accesslog`), enabled after the seed so the seed is not logged.
+  overlay (`cn=accesslog`), enabled after the seed so the seed is not logged, and
+  hashes passwords with Argon2id (`ldap/config/password-hash.ldif`, the `argon2`
+  module) instead of slapd's default `{SSHA}` — before the seed, so the seed's are
+  too. A volume built earlier keeps `{SSHA}` until that LDIF is applied to it, and
+  its existing hashes until each password changes.
   From 2.5 the pwdPolicy schema lives inside the overlay module; never load a
   separate `ppolicy.ldif`.
 
