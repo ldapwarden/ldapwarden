@@ -35,7 +35,12 @@ export function useSyncedForm<T>(
     // pre-save data forever, so the first save quietly ended the form's ability
     // to pick up any later change: every subsequent refetch found the form
     // "not pristine" and skipped it.
-    if (formJSON !== lastSynced.current && formJSON !== serverJSON) return
+    // The first arrival is always adopted: the form still holds the empty
+    // placeholder it was initialised with. Dropping this case (the check below
+    // alone) left every detail form blank on load — and dirty, so a Save wrote
+    // the blanks back over the entry.
+    const firstSync = lastSynced.current === null
+    if (!firstSync && formJSON !== lastSynced.current && formJSON !== serverJSON) return
     if (formJSON !== serverJSON) setForm(serverForm)
     lastSynced.current = serverJSON
     // Intentionally keyed on serverJSON only: we react to server changes, and
