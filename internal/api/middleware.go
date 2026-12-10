@@ -145,6 +145,16 @@ func writeServerError(w http.ResponseWriter, r *http.Request, action string, err
 		return
 	}
 
+	// A Samba SID another entry carries: to Windows, two entries with one SID are
+	// one principal. Derived from the uidNumber, so another number is the fix.
+	var sidTaken *ldap.SambaSIDTakenError
+	if errors.As(err, &sidTaken) {
+		writeError(w, http.StatusConflict, fmt.Sprintf(
+			"The Samba SID this account would get, %s, already belongs to %q. Choose another UID number.",
+			sidTaken.SID, sidTaken.Holder))
+		return
+	}
+
 	// Directory-side errors that the operator can actually act on get a clear,
 	// curated message and a 4xx instead of an opaque 500 — but only a fixed
 	// message keyed off the LDAP result code, never the raw error text (which

@@ -151,6 +151,11 @@ function ConfigurationPage() {
                 config={config!.ldap.defaultPolicyDn}
                 description="The policy in olcPPolicyDefault, which applies to entries with no pwdPolicySubentry. Not readable from cn=config, so it has to be declared here — without it a ppolicy lockout cannot be told from one that has already expired."
               />
+              <ConfigField
+                label="Samba Domain SID"
+                config={config!.ldap.sambaDomainSid}
+                description="The domain new Samba accounts are numbered under. Empty: read from the directory's sambaDomain entry, when there is exactly one."
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <ConfigField
                   label="Min UID"

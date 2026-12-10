@@ -189,6 +189,25 @@ export const SessionSchema = z.object({
   expiresAt: z.string(),
 })
 
+// UserCreationOptionsSchema is what a new account may be made of here: the
+// optional object classes configured for people, each with whether the
+// directory can take it (see internal/ldap/user_classes.go).
+export const UserCreationOptionsSchema = z.object({
+  classes: z.array(z.object({
+    name: z.string(),
+    default: z.boolean(),
+    available: z.boolean(),
+    reason: z.string().optional(),
+  })),
+  sambaDomain: z.object({
+    sid: z.string(),
+    name: z.string().optional(),
+    ridBase: z.number(),
+    source: z.string(),
+  }).optional(),
+})
+export type UserCreationOptions = z.infer<typeof UserCreationOptionsSchema>
+
 // AuthMethodsSchema is how one may sign in, asked by the login page before
 // anyone has a session.
 export const AuthMethodsSchema = z.object({
@@ -805,6 +824,7 @@ export const ConfigResponseSchema = z.object({
     sudoersOu: ConfigValueSchema,
     ppolicyOu: ConfigValueSchema,
     defaultPolicyDn: ConfigValueSchema,
+    sambaDomainSid: ConfigValueSchema,
     minUid: ConfigValueSchema,
     minGid: ConfigValueSchema,
     tlsMode: ConfigValueSchema,
@@ -1268,11 +1288,23 @@ export const api = {
       groups?: string[]  // Group CNs to add the user to
       createPrimaryGroup?: boolean  // If true, create a posixGroup with CN=UID and the given gidNumber
       expirationDate?: string  // ISO date format (YYYY-MM-DD) for account expiration
+      objectClasses?: string[]  // The full list; omitted, the server's defaults
+      sshPublicKeys?: string[]  // With ldapPublicKey, which requires one
+      samba?: {  // With sambaSamAccount; the SID is derived server-side
+        sambaAcctFlags?: string
+        sambaHomePath?: string
+        sambaHomeDrive?: string
+        sambaLogonScript?: string
+        sambaProfilePath?: string
+      }
     }) =>
       fetchApi('/users', {
         method: 'POST',
         body: JSON.stringify(data),
-      }, UserSchema),
+      }, UserSchema.extend({ warnings: z.array(z.string()).optional() })),
+
+    creationOptions: (signal?: AbortSignal) =>
+      fetchApi('/users/creation-options', {}, UserCreationOptionsSchema, signal),
 
     update: (dn: string, data: Partial<User> & { password?: string }) =>
       fetchApi(`/users/${encodeURIComponent(dn)}`, {

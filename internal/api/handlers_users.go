@@ -140,6 +140,18 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Which classes the account gets, and whether what they require came with
+	// them. Settled before the audit row, which records the result.
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	if err != nil {
+		writeServerError(w, r, "read user creation options", err)
+		return
+	}
+	if err := options.Prepare(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	// UID is validated above; UserBaseDN comes from config. The DN matches
 	// what CreateUser builds internally (ldap.EscapeDN is a no-op on our
 	// validated charset) so the audit row references the same resource.
@@ -152,16 +164,53 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if len(req.ObjectClasses) == 0 {
-		req.ObjectClasses = ldap.NewUserObjectClasses(s.config.App.UsersObjects)
-	}
 	user, err := s.ldapClient.CreateUser(req)
 	if err != nil {
+		var badReq *ldap.UserRequestError
+		if errors.As(err, &badReq) {
+			writeError(w, http.StatusBadRequest, badReq.Error())
+			return
+		}
 		writeServerError(w, r, "create user", err)
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, user)
+	writeJSON(w, http.StatusCreated, createUserResponse{User: user, Warnings: newUserWarnings(req)})
+}
+
+// createUserResponse is the new account, plus what the operator still has to do
+// about it.
+type createUserResponse struct {
+	*ldap.User
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// newUserWarnings says what a creation could not do on its own.
+func newUserWarnings(req ldap.CreateUserRequest) []string {
+	var warnings []string
+	for _, class := range req.ObjectClasses {
+		if strings.EqualFold(class, "sambaSamAccount") {
+			// The directory hashes userPassword; sambaNTPassword is another
+			// attribute, which only the smbk5pwd overlay (or Samba's own tools)
+			// fills in. Nothing readable from here says whether it is loaded.
+			warnings = append(warnings,
+				"The Samba account has no NT password hash unless the directory runs the smbk5pwd overlay, "+
+					"which this app cannot detect: Windows and SMB sign-in fail until one is written "+
+					"(smbpasswd, or setting the password again once the overlay is on).")
+		}
+	}
+	return warnings
+}
+
+// handleUserCreationOptions tells the creation form which optional classes it
+// may offer, and why not the others.
+func (s *Server) handleUserCreationOptions(w http.ResponseWriter, r *http.Request) {
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	if err != nil {
+		writeServerError(w, r, "read user creation options", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, options)
 }
 
 func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -790,6 +839,10 @@ func userCreateFields(req ldap.CreateUserRequest) []audit.FieldChange {
 	}
 	if req.Password != "" {
 		fields = append(fields, audit.FieldChange{Field: "Password", Masked: true})
+	}
+	add("Object classes", strings.Join(req.ObjectClasses, ", "))
+	if n := len(req.SSHPublicKeys); n > 0 {
+		add("SSH keys", strconv.Itoa(n))
 	}
 
 	return fields

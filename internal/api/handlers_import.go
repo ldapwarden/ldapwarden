@@ -77,6 +77,13 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The same classes as the creation form, read once for the whole file.
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	if err != nil {
+		writeServerError(w, r, "read user creation options", err)
+		return
+	}
+
 	// Per-row audit rows are written, but their notification emails are
 	// suppressed; one summary email is sent at the end instead.
 	ctx := audit.ContextSuppressingNotify(r.Context())
@@ -85,6 +92,11 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 	for i, row := range req.Rows {
 		res := importRowResult{Index: i, Key: row.UID, Status: "created"}
 		if err := validateImportUser(row, s.ldapClient.MinUID(), s.ldapClient.MinGID()); err != nil {
+			resp.Failed++
+			resp.Results = append(resp.Results, importFailed(res, err.Error()))
+			continue
+		}
+		if err := options.Prepare(&row); err != nil {
 			resp.Failed++
 			resp.Results = append(resp.Results, importFailed(res, err.Error()))
 			continue
@@ -98,9 +110,6 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 			resp.Failed++
 			resp.Results = append(resp.Results, importFailed(res, "audit unavailable; row skipped"))
 			continue
-		}
-		if len(row.ObjectClasses) == 0 {
-			row.ObjectClasses = ldap.NewUserObjectClasses(s.config.App.UsersObjects)
 		}
 		if _, err := s.ldapClient.CreateUser(row); err != nil {
 			resp.Failed++

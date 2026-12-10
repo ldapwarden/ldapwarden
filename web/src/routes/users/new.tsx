@@ -18,8 +18,19 @@ import { Select } from '@/components/ui/select'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { PickerOverflow } from '@/components/ui/picker-overflow'
 import { useCreationFormDirty } from '@/lib/form-sync'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Textarea } from '@/components/ui/textarea'
+import { showOutcome } from '@/lib/outcome'
+import {
+  BASE_USER_CLASSES,
+  USER_CLASS_INFO,
+  classUnavailableReason,
+  defaultUserClasses,
+  parseSSHKeys,
+  sambaSIDPreview,
+} from '@/lib/user-classes'
 import { usePickerSearch } from '@/lib/use-picker-search'
-import { Save, Wand2, Users, X, CalendarClock } from 'lucide-react'
+import { Save, Wand2, Users, X, CalendarClock, Layers } from 'lucide-react'
 import { useState, useMemo } from 'react'
 
 // The primary-group dropdown is not searched, so it takes a generous bound —
@@ -61,6 +72,28 @@ function NewUserPage() {
   // Scheduled expiry needs pwdEndTime in the directory (OpenLDAP >= 2.5); the
   // backend refuses to write one otherwise, so the field is not offered.
   const canExpire = useServerInfo()?.capabilities?.scheduledExpirySupported ?? false
+
+  // Which optional object classes the account may get here: configured for
+  // people, and known to the directory's schema.
+  const { data: creationOptions } = useQuery({
+    queryKey: ['users', 'creation-options'],
+    queryFn: ({ signal }) => api.users.creationOptions(signal),
+  })
+  // null until the operator touches a box: the defaults then follow the options
+  // as they arrive instead of being frozen before they did.
+  const [chosenClasses, setChosenClasses] = useState<string[] | null>(null)
+  const classes = chosenClasses ?? defaultUserClasses(creationOptions)
+  const toggleClass = (name: string, on: boolean) =>
+    setChosenClasses(on ? [...classes, name] : classes.filter(c => c !== name))
+  const [sshKeys, setSSHKeys] = useState('')
+  const [samba, setSamba] = useState({
+    sambaHomeDrive: '',
+    sambaHomePath: '',
+    sambaLogonScript: '',
+    sambaProfilePath: '',
+  })
+  const withSSH = classes.includes('ldapPublicKey')
+  const withSamba = classes.includes('sambaSamAccount')
 
   const [primaryGroup, setPrimaryGroup] = useState('')
   const [selectedGroups, setSelectedGroups] = useState<string[]>([])
@@ -147,11 +180,19 @@ function NewUserPage() {
       groups: selectedGroups.length > 0 ? selectedGroups : undefined,
       createPrimaryGroup: !primaryGroup || undefined,
       expirationDate: formData.expirationDate || undefined,
+      // The complete list once the options are known; otherwise left to the
+      // server's defaults.
+      objectClasses: creationOptions ? [...BASE_USER_CLASSES, ...classes] : undefined,
+      sshPublicKeys: withSSH ? parseSSHKeys(sshKeys) : undefined,
+      samba: withSamba
+        ? Object.fromEntries(Object.entries(samba).filter(([, v]) => v !== ''))
+        : undefined,
     }),
     onSuccess: (user) => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['groups'] })
       toast.success('User created successfully')
+      showOutcome({ title: `User ${user.uid} created: still to do`, items: user.warnings ?? [] })
       // To the new entry, not the list: the next step is almost always on it
       // (groups, keys, members), and the list would mean searching for it again.
       router.navigate({ to: '/users/$dn', params: { dn: encodeDN(user.dn) } })
@@ -169,7 +210,7 @@ function NewUserPage() {
   // Group selections are part of the form, so a half-filled membership list
   // counts as unsaved work like any typed field.
   const isDirty = useCreationFormDirty(
-    { ...formData, primaryGroup, selectedGroups },
+    { ...formData, primaryGroup, selectedGroups, chosenClasses, sshKeys, samba },
     createMutation.isPending || createMutation.isSuccess,
   )
 
@@ -376,6 +417,121 @@ function NewUserPage() {
                 />
               </div>
             </FieldRow>
+
+            {creationOptions && creationOptions.classes.length > 0 && (
+              <fieldset className="space-y-3 rounded-md border p-4">
+                <legend className="flex items-center gap-2 px-1 text-sm font-medium">
+                  <Layers className="h-4 w-4" aria-hidden="true" />
+                  Account capabilities
+                </legend>
+                <p className="text-xs text-muted-foreground">
+                  Every account is an inetOrgPerson and a posixAccount. These are added on top; any
+                  of them can also be added later from the user&apos;s page.
+                </p>
+                {creationOptions.classes.map((option) => {
+                  const info = USER_CLASS_INFO[option.name]
+                  const id = `class-${option.name}`
+                  return (
+                    <div key={option.name} className="space-y-2">
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          id={id}
+                          className="mt-0.5"
+                          checked={classes.includes(option.name)}
+                          disabled={!option.available}
+                          onCheckedChange={(on) => toggleClass(option.name, on)}
+                          aria-describedby={`${id}-description`}
+                        />
+                        <div className="space-y-0.5">
+                          <Label htmlFor={id} className={option.available ? undefined : 'text-muted-foreground'}>
+                            {info?.label ?? option.name}
+                          </Label>
+                          <p id={`${id}-description`} className="text-xs text-muted-foreground">
+                            {option.available
+                              ? info?.description ?? option.name
+                              : classUnavailableReason(option.name, option.reason)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {option.name === 'ldapPublicKey' && withSSH && (
+                        <div className="ml-7 space-y-2">
+                          <Label htmlFor="sshPublicKeys">SSH public keys *</Label>
+                          <Textarea
+                            id="sshPublicKeys"
+                            value={sshKeys}
+                            onChange={(e) => setSSHKeys(e.target.value)}
+                            placeholder="ssh-ed25519 AAAA… user@host"
+                            className="font-mono text-xs"
+                            rows={3}
+                            required
+                          />
+                          <p className="text-xs text-muted-foreground">One key per line.</p>
+                        </div>
+                      )}
+
+                      {option.name === 'sambaSamAccount' && withSamba && creationOptions.sambaDomain && (
+                        <div className="ml-7 space-y-3">
+                          <div className="space-y-1">
+                            <Label>SID</Label>
+                            <p className="font-mono text-xs">
+                              {sambaSIDPreview(
+                                creationOptions.sambaDomain,
+                                formData.uidNumber ? parseInt(formData.uidNumber) : undefined,
+                              )}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Derived when the account is created, from the domain
+                              {creationOptions.sambaDomain.name ? ` ${creationOptions.sambaDomain.name}` : ''}
+                              {creationOptions.sambaDomain.source === 'config' ? ' (LDAP_SAMBA_DOMAIN_SID)' : ''}
+                              {' '}and the UID number.
+                            </p>
+                          </div>
+                          <FieldRow>
+                            <div className="space-y-2">
+                              <Label htmlFor="sambaHomeDrive">Home drive</Label>
+                              <Input
+                                id="sambaHomeDrive"
+                                value={samba.sambaHomeDrive}
+                                onChange={(e) => setSamba({ ...samba, sambaHomeDrive: e.target.value })}
+                                placeholder="H:"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="sambaHomePath">Home path</Label>
+                              <Input
+                                id="sambaHomePath"
+                                value={samba.sambaHomePath}
+                                onChange={(e) => setSamba({ ...samba, sambaHomePath: e.target.value })}
+                                placeholder={`\\\\server\\${formData.uid || 'username'}`}
+                              />
+                            </div>
+                          </FieldRow>
+                          <FieldRow>
+                            <div className="space-y-2">
+                              <Label htmlFor="sambaLogonScript">Logon script</Label>
+                              <Input
+                                id="sambaLogonScript"
+                                value={samba.sambaLogonScript}
+                                onChange={(e) => setSamba({ ...samba, sambaLogonScript: e.target.value })}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor="sambaProfilePath">Profile path</Label>
+                              <Input
+                                id="sambaProfilePath"
+                                value={samba.sambaProfilePath}
+                                onChange={(e) => setSamba({ ...samba, sambaProfilePath: e.target.value })}
+                              />
+                            </div>
+                          </FieldRow>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </fieldset>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="password">Initial password</Label>

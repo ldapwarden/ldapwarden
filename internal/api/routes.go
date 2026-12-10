@@ -123,6 +123,7 @@ func (s *Server) setupRoutes() chi.Router {
 				r.Use(maxBodyBytes(photoMaxBodyBytes))
 				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/", s.handleListUsers)
 				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/import", s.handleImportUsers)
+				r.With(s.requirePermission(rbac.PermUsersWrite)).Get("/creation-options", s.handleUserCreationOptions)
 				r.With(s.requirePermission(rbac.PermUsersRead)).Get("/{dn}", s.handleGetUser)
 				r.With(s.requirePermission(rbac.PermUsersWrite)).Post("/", s.handleCreateUser)
 				r.With(s.requirePermission(rbac.PermUsersWrite)).Put("/{dn}", s.handleUpdateUser)

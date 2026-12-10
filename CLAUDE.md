@@ -72,6 +72,7 @@ parameters the list endpoints accept.
 - `GET /api/overview` - Dashboard aggregates (counts, expiring accounts)
 - `GET/POST/PUT/DELETE /api/users` - User CRUD; list takes `search`, `status`, `sort`, `order`, `limit`, `offset`
 - `GET /api/users/:dn/photo` - User photo as `image/jpeg`
+- `GET /api/users/creation-options` - Optional classes a new account may get (configured ∩ schema), and the Samba domain
 - `GET/POST/PUT/DELETE /api/groups` - Group CRUD; list takes `search`, `sort`, `order`, `limit`, `offset`
 - `POST /api/groups/:dn/change-cn` - Rename a group; rewrites the `%cn` sudo grants, refuses the admin group
 - `DELETE /api/groups/:dn` - Reports the `%cn` grants and primary members it leaves behind, and refuses the admin group too
@@ -144,6 +145,13 @@ MVP implemented with:
   attribute. Which policy applies needs `LDAP_DEFAULT_POLICY_DN` for entries
   without a `pwdPolicySubentry`, since `olcPPolicyDefault` lives in the unreadable
   `cn=config` — unset, such a lockout resolves to `unknown` and counts as locked.
+- **A new account's classes are settled server-side, with what they require.**
+  `UserCreationOptions.Prepare` (`internal/ldap/user_classes.go`) is the only way a
+  create or an import row gets its `objectClasses`: the base pair plus options that
+  are configured *and* in the schema, refusing anything else. A class's MUST
+  attributes go on the same Add (`sshPublicKey`, the derived `sambaSID`), never in
+  a follow-up modify that could leave the entry half-made. `posixAccount` stays
+  mandatory for now — the README roadmap tracks making it optional.
 - **Signing in through OIDC skips the bind, and with it ppolicy.** A locked or
   expired account is refused at bind time by the directory; a provider sign-in
   never binds, so `checkAccountUsable` (`internal/auth/oidc.go`) refuses one on

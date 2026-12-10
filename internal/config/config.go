@@ -4,10 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// DomainSIDPattern is a Windows domain SID: the prefix every Samba account SID
+// starts with, before its RID.
+var DomainSIDPattern = regexp.MustCompile(`^S-1-5-21-\d+-\d+-\d+$`)
 
 // Defaults that ValidateSecrets refuses outside dev mode. Centralised here so
 // the values used to populate Config.Load and the values rejected by
@@ -111,10 +116,15 @@ type LDAPConfig struct {
 	// Configured rather than discovered because the overlay's settings live in
 	// cn=config, like olcPPolicyDefault.
 	AccessLogBase string
-	MinUID        int
-	MinGID        int
-	TLSMode       string // "none", "ssl", "starttls"
-	TLSSkipVerify bool   // Skip certificate verification (for self-signed certs)
+	// SambaDomainSID is the domain SID new Samba accounts are numbered under
+	// (S-1-5-21-x-y-z). Empty means "read it from the directory's sambaDomain
+	// entry", which works when there is exactly one; set it when there is none
+	// the app can read, or several.
+	SambaDomainSID string
+	MinUID         int
+	MinGID         int
+	TLSMode        string // "none", "ssl", "starttls"
+	TLSSkipVerify  bool   // Skip certificate verification (for self-signed certs)
 	// TLSCAFile is a PEM bundle of the certificate authorities trusted to sign
 	// the directory's certificate. When set it *replaces* the system pool, as
 	// TLS_CACERT does in ldap.conf: a private CA is the reason to set it, and
@@ -176,6 +186,7 @@ func Load() (*Config, error) {
 			NetgroupOU:      getEnv("LDAP_NETGROUP_OU", "ou=netgroups"),
 			DefaultPolicyDN: getEnv("LDAP_DEFAULT_POLICY_DN", ""),
 			AccessLogBase:   getEnv("LDAP_ACCESSLOG_BASE", ""),
+			SambaDomainSID:  strings.TrimSpace(getEnv("LDAP_SAMBA_DOMAIN_SID", "")),
 			MinUID:          getEnvInt("LDAP_MIN_UID", 1000),
 			MinGID:          getEnvInt("LDAP_MIN_GID", 1000),
 			TLSMode:         getEnv("LDAP_TLS_MODE", "none"),
@@ -228,6 +239,9 @@ func Load() (*Config, error) {
 			TokensCleanup:       getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_TOKENS_CLEANUP", "17 * * * *"),
 			LockoutScan:         getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_LOCKOUT_SCAN", "*/5 * * * *"),
 		},
+	}
+	if sid := cfg.LDAP.SambaDomainSID; sid != "" && !DomainSIDPattern.MatchString(sid) {
+		l.errs = append(l.errs, fmt.Errorf("LDAP_SAMBA_DOMAIN_SID %q is not a domain SID (S-1-5-21-<n>-<n>-<n>)", sid))
 	}
 	if cfg.OIDC.RedirectURL == "" && cfg.OIDC.Enabled() {
 		cfg.OIDC.RedirectURL = strings.TrimRight(cfg.App.PublicURL, "/") + OIDCCallbackPath

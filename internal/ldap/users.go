@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -108,6 +109,14 @@ type CreateUserRequest struct {
 	Groups             []string `json:"groups,omitempty"`             // Group CNs to add the user to
 	CreatePrimaryGroup bool     `json:"createPrimaryGroup,omitempty"` // If true, create a posixGroup with CN=UID and the given gidNumber
 	ExpirationDate     string   `json:"expirationDate,omitempty"`     // ISO date; stored in pwdEndTime (needs OpenLDAP >= 2.5)
+	// SSHPublicKeys go with ldapPublicKey, which requires at least one.
+	SSHPublicKeys []string `json:"sshPublicKeys,omitempty"`
+	// Samba goes with sambaSamAccount; the SID is derived, not asked.
+	Samba *NewSambaAccount `json:"samba,omitempty"`
+
+	// sambaDomain is the domain UserCreationOptions.Prepare found, so the add
+	// does not look it up a second time.
+	sambaDomain *SambaDomain
 }
 
 type UpdateUserRequest struct {
@@ -635,12 +644,11 @@ func (c *Client) CreateUser(req CreateUserRequest) (*User, error) {
 	}
 
 	// The structural class and the POSIX one, which every field above needs. The
-	// optional classes are the caller's to ask for — the API adds shadowAccount
-	// when the deployment manages it (NewUserObjectClasses) — or are added later,
-	// when their first value is written (ldapPublicKey, sambaSamAccount).
+	// optional classes are the caller's to ask for — the API settles them with
+	// UserCreationOptions.Prepare — or are added later, from the detail page.
 	objectClasses := req.ObjectClasses
 	if len(objectClasses) == 0 {
-		objectClasses = []string{"inetOrgPerson", "posixAccount"}
+		objectClasses = slices.Clone(baseUserClasses)
 	}
 
 	dn := fmt.Sprintf("uid=%s,%s", ldap.EscapeDN(req.UID), c.UserBaseDN())
@@ -689,6 +697,17 @@ func (c *Client) CreateUser(req CreateUserRequest) (*User, error) {
 	}
 	if req.Description != "" {
 		addReq.Attribute("description", []string{req.Description})
+	}
+	// The attributes the optional classes require go on the same add: written
+	// afterwards, a failure would leave an account without what its class says
+	// it has — or the add itself would be refused for the missing MUST.
+	if containsFold(objectClasses, "ldapPublicKey") && len(req.SSHPublicKeys) > 0 {
+		addReq.Attribute("sshPublicKey", req.SSHPublicKeys)
+	}
+	if containsFold(objectClasses, "sambaSamAccount") {
+		if err := c.addSambaAttributes(addReq, req); err != nil {
+			return nil, err
+		}
 	}
 	// userPassword is intentionally NOT set in the Add: a plain Add of the
 	// attribute bypasses the ppolicy hashing pipeline on most server
@@ -1502,23 +1521,6 @@ func entryToUser(entry *ldap.Entry) User {
 		PwdReset:             parseLDAPBool(entry.GetAttributeValue("pwdReset")),
 		PwdPolicySubentry:    entry.GetAttributeValue("pwdPolicySubentry"),
 	}
-}
-
-// NewUserObjectClasses are the classes a new account is created with, given the
-// classes the deployment manages for people (LDAPWARDEN_USERS_OBJECTS, or the
-// people collection's objectClasses).
-//
-// Not that list as is: sambaSamAccount requires a sambaSID the creation form does
-// not ask for, and ldapPublicKey and sambaSamAccount are added when their first
-// value is written. shadowAccount has no required attribute, so it is created
-// with the account — when, and only when, it is managed: a deployment that left
-// it out does not want it on every new entry.
-func NewUserObjectClasses(managed []string) []string {
-	classes := []string{"inetOrgPerson", "posixAccount"}
-	if containsFold(managed, "shadowAccount") {
-		classes = append(classes, "shadowAccount")
-	}
-	return classes
 }
 
 // UserByUIDNumber finds the user holding a POSIX uid number, if any.

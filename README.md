@@ -191,6 +191,7 @@ LDAP Warden is configured via environment variables:
 | `LDAP_TLS_SKIP_VERIFY` | Skip TLS certificate verification. Prefer `LDAP_TLS_CA_FILE`: with verification off, anyone on the path can collect the bind password | `false` |
 | `LDAP_TLS_CA_FILE` | PEM bundle of the CAs trusted to sign the directory's certificate. Replaces the system CAs, as `TLS_CACERT` does in `ldap.conf` | *(system CAs)* |
 | `LDAP_TLS_CERT_FILE` / `LDAP_TLS_KEY_FILE` | Client certificate and key, for a directory with `olcTLSVerifyClient: demand`. Both or neither | *(none)* |
+| `LDAP_SAMBA_DOMAIN_SID` | Domain SID (`S-1-5-21-x-y-z`) new Samba accounts are numbered under. Unset, the one `sambaDomain` entry under the base DN is used; set it when there is none the bind identity can read, or several | *(none)* |
 | `LDAP_ACCESSLOG_BASE` | Suffix of the `accesslog` overlay's database, usually `cn=accesslog`. Enables the audit page's "In the directory" tab — see [Changes made outside the app](#changes-made-outside-the-app) | *(none)* |
 
 The TLS files are read again at every reconnection, so a rotated certificate is
@@ -434,10 +435,27 @@ LDAP Warden allows you to customize which features are visible based on your LDA
   entries keep theirs)
 - `sambaSamAccount` — Samba tab (Windows/Samba integration)
 
-New accounts are created with `inetOrgPerson` and `posixAccount`, plus
-`shadowAccount` when listed. `ldapPublicKey` and `sambaSamAccount` are added
-when their first value is written, since the creation form does not collect
-what they require.
+New accounts are always `inetOrgPerson` and `posixAccount`. The creation form
+(and the CSV import) can add the optional classes listed here, each with what it
+requires:
+
+| Class | Ticked by default | Comes with |
+|-------|-------------------|------------|
+| `shadowAccount` | yes | nothing |
+| `ldapPublicKey` | no | at least one SSH public key (`sshPublicKey` is mandatory in the class) |
+| `sambaSamAccount` | no | a `sambaSID` derived as `<domain SID>-<2 × uidNumber + RID base>`, Samba's algorithmic mapping; flags default to `[U          ]` |
+
+A class listed here but missing from the directory's schema is shown and
+disabled, with the reason — the bundled stack, for one, loads neither the
+openssh-lpk nor the Samba schema. `sambaSamAccount` also needs a domain: the one
+`sambaDomain` entry, or `LDAP_SAMBA_DOMAIN_SID`. The API refuses any other class at
+creation, so an entry is never written with a class whose required attributes
+nobody filled in.
+
+A Samba account created this way has no NT hash (`sambaNTPassword`) unless the
+directory runs the `smbk5pwd` overlay, which the app cannot detect; the creation
+says so rather than implying Windows sign-in works. Any class can still be added
+afterwards from the user's page.
 
 **`LDAPWARDEN_GROUPS_OBJECTS`** controls which group attribute tabs appear:
 - `posixGroup` — Standard POSIX group attributes

@@ -358,8 +358,20 @@ Content-Type: application/json
 - `gecos` - GECOS field (user information for finger command)
 - `password` - Initial password
 - `description` - Description
-- `objectClasses` - Object classes (defaults to inetOrgPerson, posixAccount, shadowAccount)
+- `objectClasses` - The complete list of object classes. Omitted: `inetOrgPerson`,
+  `posixAccount`, and the optional classes marked `default` in
+  `GET /api/users/creation-options`. Given: each must be one of those two or an
+  available option there, otherwise `400`; the two base classes are added if left out
+- `sshPublicKeys` - Array of SSH public keys, one per value; required with
+  `ldapPublicKey`, refused without it
+- `samba` - With `sambaSamAccount` only: `sambaAcctFlags` (default `[U          ]`),
+  `sambaHomePath`, `sambaHomeDrive`, `sambaLogonScript`, `sambaProfilePath`. The SID is
+  derived from the domain and the uidNumber (`2 × uidNumber + RID base`); one already
+  carried by another entry answers `409`
 - `groups` - Array of group CNs to add the user to after creation
+
+The response is the created user plus `warnings`, what is left for the operator to
+do — for a Samba account, the NT hash only the `smbk5pwd` overlay writes.
 
 **curl example:**
 ```bash
@@ -408,6 +420,32 @@ curl -X POST http://localhost:8000/api/users \
     "policyDn": "cn=default,ou=policies,dc=example,dc=org"
   },
   "objectClasses": ["inetOrgPerson", "posixAccount", "shadowAccount"]
+}
+```
+
+### User creation options
+
+```http
+GET /api/users/creation-options
+```
+
+**Required permission:** `users:write`
+
+The optional object classes a new account may be created with: those configured
+for people (`LDAPWARDEN_USERS_OBJECTS` or the people collection) that the app knows
+how to fill in. Each says whether the directory can take it, and if not, why
+(`not_in_schema`, `no_samba_domain`, `several_samba_domains`). `default` marks the
+ones ticked to begin with — only those that require nothing. `sambaDomain` is the
+domain new Samba SIDs are derived from, when `sambaSamAccount` is offered.
+
+```json
+{
+  "classes": [
+    { "name": "shadowAccount", "default": true, "available": true },
+    { "name": "ldapPublicKey", "default": false, "available": false, "reason": "not_in_schema" },
+    { "name": "sambaSamAccount", "default": false, "available": true }
+  ],
+  "sambaDomain": { "sid": "S-1-5-21-1-2-3", "name": "EXAMPLE", "ridBase": 1000, "source": "directory" }
 }
 ```
 

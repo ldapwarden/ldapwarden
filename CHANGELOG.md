@@ -11,6 +11,14 @@ of it.
 
 ### Added
 
+- **Choose a new user's object classes.** The creation form shows the optional
+  classes configured for people — `shadowAccount`, `ldapPublicKey` (with the SSH
+  keys it requires) and `sambaSamAccount` (its SID derived from the domain and the
+  UID number) — and disables, with the reason, those the directory's schema lacks
+  or, for Samba, that have no domain to number them in. `GET
+  /api/users/creation-options` serves the list. The Samba domain is the
+  directory's one `sambaDomain` entry, or the new `LDAP_SAMBA_DOMAIN_SID`.
+
 - **Optional OIDC single sign-on.** Set `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and
   `OIDC_CLIENT_SECRET` and the login page offers a button that signs in through
   the provider (authorization code flow with PKCE). The identity is matched to
@@ -20,6 +28,13 @@ of it.
   refused even though no bind takes place. `OIDC_PASSWORD_LOGIN=false` makes the
   provider the only way in. Sign-ins are audited with their method, and the
   admin *Sessions* page shows it. See *Single sign-on (OIDC)* in the README.
+
+### Changed
+
+- **`objectClasses` on `POST /api/users` and in the CSV import is now checked.**
+  It used to be written as sent; a class that is neither `inetOrgPerson`,
+  `posixAccount` nor an available creation option is refused with `400`, and the
+  default no longer includes a configured class the directory's schema lacks.
 
 ## 2026.11.28.131726 — 2026-11-28
 

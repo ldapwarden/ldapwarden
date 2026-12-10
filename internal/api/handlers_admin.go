@@ -72,6 +72,7 @@ type LDAPConfigResponse struct {
 	// DefaultPolicyDN is what olcPPolicyDefault is set to, told to the app rather
 	// than read from cn=config, which the bind identity normally cannot see.
 	DefaultPolicyDN ConfigValue `json:"defaultPolicyDn"`
+	SambaDomainSID  ConfigValue `json:"sambaDomainSid"`
 	MinUID          ConfigValue `json:"minUid"`
 	MinGID          ConfigValue `json:"minGid"`
 	TLSMode         ConfigValue `json:"tlsMode"`
@@ -143,6 +144,7 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			SudoersOU:       getConfigValue("LDAP_SUDOERS_OU", cfg.LDAP.SudoersOU, "ou=sudoers"),
 			PpolicyOU:       getConfigValue("LDAP_PPOLICY_OU", cfg.LDAP.PpolicyOU, "ou=policies"),
 			DefaultPolicyDN: getConfigValue("LDAP_DEFAULT_POLICY_DN", cfg.LDAP.DefaultPolicyDN, ""),
+			SambaDomainSID:  getConfigValue("LDAP_SAMBA_DOMAIN_SID", cfg.LDAP.SambaDomainSID, ""),
 			MinUID:          getConfigValue("LDAP_MIN_UID", cfg.LDAP.MinUID, 1000),
 			MinGID:          getConfigValue("LDAP_MIN_GID", cfg.LDAP.MinGID, 1000),
 			TLSMode:         getConfigValue("LDAP_TLS_MODE", cfg.LDAP.TLSMode, "none"),
