@@ -144,3 +144,18 @@ func TestAccountSID(t *testing.T) {
 		t.Errorf("alignSambaSID does not follow AccountSID: %s %v", aligned, ok)
 	}
 }
+
+func TestSambaSIDPattern(t *testing.T) {
+	for sid, want := range map[string]bool{
+		"S-1-5-21-1-2-3-4000": true,
+		"S-1-5-32-544":        true,
+		"S-1-5-21-0-0-0-":     false,
+		"s-1-5-21-1-2-3-4000": false,
+		"1-5-21-1-2-3":        false,
+		"S-1-5-21-1-2-3 4000": false,
+	} {
+		if got := sambaSIDPattern.MatchString(sid); got != want {
+			t.Errorf("%q: match = %v, want %v", sid, got, want)
+		}
+	}
+}

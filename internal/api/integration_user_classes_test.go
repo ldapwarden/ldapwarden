@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,5 +230,35 @@ func TestIntegration_UserClasses_SambaAccount(t *testing.T) {
 	}
 	if len(created.Warnings) == 0 || !strings.Contains(created.Warnings[0], "smbk5pwd") {
 		t.Errorf("warnings = %v, want the NT hash caveat", created.Warnings)
+	}
+}
+
+// TestIntegration_SambaTab_ChecksTheSID: the detail page's Samba tab takes a SID
+// typed by hand, so it gets the checks the creation derives its way past.
+func TestIntegration_SambaTab_ChecksTheSID(t *testing.T) {
+	env := setupTestServer(t)
+	requireSchema(t, env, "sambaSamAccount")
+	token := loginAs(t, env, "admin", "admin123").Token
+	first := createTestUser(t, env, token)
+	second := createTestUser(t, env, token)
+
+	sid := "S-1-5-21-1111-2222-3333-" + strconv.Itoa(2*first.UIDNumber+1000)
+	resp, body := doJSON(t, env, http.MethodPut, userPath(first.DN)+"/samba", map[string]any{"sambaSID": sid}, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("first SID: status %d body %s", resp.StatusCode, body)
+	}
+	// Saving the same SID again is not a collision with itself.
+	resp, body = doJSON(t, env, http.MethodPut, userPath(first.DN)+"/samba", map[string]any{"sambaSID": sid, "sambaHomeDrive": "H:"}, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("resave: status %d body %s", resp.StatusCode, body)
+	}
+
+	resp, body = doJSON(t, env, http.MethodPut, userPath(second.DN)+"/samba", map[string]any{"sambaSID": sid}, token)
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), first.UID) {
+		t.Errorf("taken SID: status %d body %s, want 409 naming %s", resp.StatusCode, body, first.UID)
+	}
+	resp, body = doJSON(t, env, http.MethodPut, userPath(second.DN)+"/samba", map[string]any{"sambaSID": "S-1-5-21-0-0-0-"}, token)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("malformed SID: status %d body %s, want 400", resp.StatusCode, body)
 	}
 }

@@ -39,11 +39,27 @@ export function defaultUserClasses(options: UserCreationOptions | undefined): st
   return (options?.classes ?? []).filter(c => c.available && c.default).map(c => c.name)
 }
 
-// sambaSIDPreview is the SID the account will get, as the server derives it:
-// Samba's algorithmic mapping, 2 × uidNumber + the domain's RID base.
-export function sambaSIDPreview(domain: { sid: string; ridBase: number }, uidNumber: number | undefined): string {
-  if (!uidNumber) return `${domain.sid}-(2 × UID number + ${domain.ridBase})`
+type SambaDomainRef = { sid: string; ridBase: number }
+
+// sambaAccountSID is the SID an account with this uidNumber gets, as the server
+// derives it (ldap.SambaDomain.AccountSID): Samba's algorithmic mapping,
+// 2 × uidNumber + the domain's RID base.
+export function sambaAccountSID(domain: SambaDomainRef, uidNumber: number): string {
   return `${domain.sid}-${2 * uidNumber + domain.ridBase}`
+}
+
+// sambaSIDPreview is that SID, or the rule while the number is still to be
+// allocated.
+export function sambaSIDPreview(domain: SambaDomainRef, uidNumber: number | undefined): string {
+  if (!uidNumber) return `${domain.sid}-(2 × UID number + ${domain.ridBase})`
+  return sambaAccountSID(domain, uidNumber)
+}
+
+// sidInDomain reports whether an account SID belongs to the domain: the domain
+// SID followed by exactly one RID.
+export function sidInDomain(sid: string, domainSid: string): boolean {
+  const prefix = `${domainSid}-`
+  return sid.startsWith(prefix) && /^\d+$/.test(sid.slice(prefix.length))
 }
 
 // parseSSHKeys splits the keys textarea: one key per line, blanks dropped.

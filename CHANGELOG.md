@@ -17,7 +17,11 @@ of it.
   UID number) — and disables, with the reason, those the directory's schema lacks
   or, for Samba, that have no domain to number them in. `GET
   /api/users/creation-options` serves the list. The Samba domain is the
-  directory's one `sambaDomain` entry, or the new `LDAP_SAMBA_DOMAIN_SID`.
+  directory's one `sambaDomain` entry, or the new `LDAP_SAMBA_DOMAIN_SID`. The
+  user page's Samba tab uses the same domain: adding a Samba account proposes the
+  derived SID instead of `S-1-5-21-0-0-0-<uid>`, a domain that does not exist, and
+  flags an existing SID outside the domain. A SID set there is now refused when
+  malformed (`400`) or already carried by another entry (`409`).
 
 - **Optional OIDC single sign-on.** Set `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and
   `OIDC_CLIENT_SECRET` and the login page offers a button that signs in through

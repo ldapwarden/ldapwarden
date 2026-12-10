@@ -8,6 +8,7 @@ import { createFileRoute, redirect, useRouter, Link } from '@tanstack/react-rout
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { showOutcome } from '@/lib/outcome'
+import { classUnavailableReason, sambaAccountSID, sidInDomain } from '@/lib/user-classes'
 import { api, userPhotoUrl, type User as UserDetail } from '@/lib/api'
 import { useEnabledModules, useEnabledObjects, useServerInfo, requireModule } from '@/lib/use-server-info'
 import { useNetgroupsEnabled } from '@/lib/use-server-info'
@@ -1252,6 +1253,16 @@ function SambaTab({ user, dn, canWrite, hasObjectClass }: { user: NonNullable<Re
   const queryClient = useQueryClient()
   const [isAddingObjectClass, setIsAddingObjectClass] = useState(false)
 
+  // The domain new accounts are numbered in, the same one the creation form
+  // uses: an added account's SID is derived from it rather than typed.
+  const { data: creationOptions } = useQuery({
+    queryKey: ['users', 'creation-options'],
+    queryFn: ({ signal }) => api.users.creationOptions(signal),
+    enabled: canWrite,
+  })
+  const domain = creationOptions?.sambaDomain
+  const sambaOption = creationOptions?.classes.find(c => c.name === 'sambaSamAccount')
+
   const [formData, setFormData] = useState(() => sambaForm(user))
   // Only synced once the entry actually carries the object class: while the
   // "Add Samba Account" form is open, the server copy is all empty strings and
@@ -1265,14 +1276,16 @@ function SambaTab({ user, dn, canWrite, hasObjectClass }: { user: NonNullable<Re
   // Initialize form with default values when entering add mode
   const handleAddSambaAccount = () => {
     setFormData({
-      sambaSID: `S-1-5-21-0-0-0-${user.uidNumber}`,
+      // Without a known domain there is nothing to derive from: the SID is left
+      // for the operator to type, rather than invented.
+      sambaSID: domain && user.uidNumber ? sambaAccountSID(domain, user.uidNumber) : '',
       sambaPrimaryGroupSID: '',
       sambaAcctFlags: '[U          ]',
       sambaHomePath: '',
       sambaHomeDrive: '',
       sambaLogonScript: '',
       sambaProfilePath: '',
-      sambaDomainName: '',
+      sambaDomainName: domain?.name ?? '',
     })
     setIsAddingObjectClass(true)
   }
@@ -1352,6 +1365,12 @@ function SambaTab({ user, dn, canWrite, hasObjectClass }: { user: NonNullable<Re
               Fill in the Samba attributes below and click "Save Changes" to add the sambaSamAccount objectClass to this user.
             </Callout>
           )}
+          {isAddingObjectClass && creationOptions && !domain && (
+            <Callout variant="warning">
+              {classUnavailableReason('sambaSamAccount', sambaOption?.reason ?? 'no_samba_domain')} Enter
+              the SID by hand.
+            </Callout>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="sambaSID">SID</Label>
@@ -1362,7 +1381,18 @@ function SambaTab({ user, dn, canWrite, hasObjectClass }: { user: NonNullable<Re
               disabled={!canWrite}
               placeholder="S-1-5-21-..."
             />
-            <p className="text-xs text-muted-foreground">Samba Security Identifier (required for Samba)</p>
+            <p className="text-xs text-muted-foreground">
+              {domain && user.uidNumber
+                ? <>Samba Security Identifier. In the domain {domain.sid}, this account&apos;s is{' '}
+                    <span className="font-mono">{sambaAccountSID(domain, user.uidNumber)}</span> (2 × UID number + {domain.ridBase}).</>
+                : 'Samba Security Identifier (required for Samba)'}
+            </p>
+            {domain && formData.sambaSID && !sidInDomain(formData.sambaSID, domain.sid) && (
+              <p className="text-xs text-warning">
+                This SID is not in the domain {domain.sid} that new accounts are numbered in. Windows
+                treats it as a principal of another domain.
+              </p>
+            )}
           </div>
 
           <FieldRow>

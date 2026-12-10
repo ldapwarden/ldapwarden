@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { classUnavailableReason, defaultUserClasses, parseSSHKeys, sambaSIDPreview } from './user-classes'
+import {
+  classUnavailableReason,
+  defaultUserClasses,
+  parseSSHKeys,
+  sambaAccountSID,
+  sambaSIDPreview,
+  sidInDomain,
+} from './user-classes'
 
 describe('defaultUserClasses', () => {
   it('ticks only what is offered and marked default', () => {
@@ -27,6 +34,27 @@ describe('sambaSIDPreview', () => {
 
   it('describes the rule while the number is still to be allocated', () => {
     expect(sambaSIDPreview(domain, undefined)).toBe('S-1-5-21-1-2-3-(2 × UID number + 1000)')
+  })
+})
+
+describe('sambaAccountSID', () => {
+  it('follows the domain RID base', () => {
+    expect(sambaAccountSID({ sid: 'S-1-5-21-1-2-3', ridBase: 3000 }, 10)).toBe('S-1-5-21-1-2-3-3020')
+  })
+})
+
+describe('sidInDomain', () => {
+  it('accepts a RID under the domain', () => {
+    expect(sidInDomain('S-1-5-21-1-2-3-4000', 'S-1-5-21-1-2-3')).toBe(true)
+  })
+
+  it('refuses another domain, even one sharing a prefix', () => {
+    expect(sidInDomain('S-1-5-21-0-0-0-1500', 'S-1-5-21-1-2-3')).toBe(false)
+    expect(sidInDomain('S-1-5-21-1-2-33-4000', 'S-1-5-21-1-2-3')).toBe(false)
+  })
+
+  it('refuses a SID with more than a RID after the domain', () => {
+    expect(sidInDomain('S-1-5-21-1-2-3-4-5', 'S-1-5-21-1-2-3')).toBe(false)
   })
 })
 

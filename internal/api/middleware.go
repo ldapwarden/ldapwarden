@@ -145,6 +145,15 @@ func writeServerError(w http.ResponseWriter, r *http.Request, action string, err
 		return
 	}
 
+	// A request the directory layer found it cannot honour as asked — a class
+	// without what it requires, a malformed SID. The message is written for
+	// the caller and carries no DN.
+	var badReq *ldap.UserRequestError
+	if errors.As(err, &badReq) {
+		writeError(w, http.StatusBadRequest, badReq.Error())
+		return
+	}
+
 	// A Samba SID another entry carries: to Windows, two entries with one SID are
 	// one principal. Derived from the uidNumber, so another number is the fix.
 	var sidTaken *ldap.SambaSIDTakenError

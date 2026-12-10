@@ -1322,6 +1322,16 @@ func (c *Client) SetSambaUserAttributes(dn string, req UpdateSambaUserRequest) (
 		}
 	}
 
+	// A new SID has to be one, and nobody else's.
+	if req.SambaSID != nil && *req.SambaSID != "" && *req.SambaSID != user.SambaSID {
+		if !sambaSIDPattern.MatchString(*req.SambaSID) {
+			return nil, badRequest("sambaSID %q is not a SID (S-1-5-21-<domain>-<rid>)", *req.SambaSID)
+		}
+		if err := c.checkSambaSIDFree(*req.SambaSID, dn); err != nil {
+			return nil, err
+		}
+	}
+
 	addModify("sambaSID", req.SambaSID)
 	addModify("sambaPrimaryGroupSID", req.SambaPrimaryGroupSID)
 	addModify("sambaAcctFlags", req.SambaAcctFlags)

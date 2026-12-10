@@ -166,11 +166,6 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 
 	user, err := s.ldapClient.CreateUser(req)
 	if err != nil {
-		var badReq *ldap.UserRequestError
-		if errors.As(err, &badReq) {
-			writeError(w, http.StatusBadRequest, badReq.Error())
-			return
-		}
 		writeServerError(w, r, "create user", err)
 		return
 	}

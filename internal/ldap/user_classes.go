@@ -3,6 +3,7 @@ package ldap
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -272,6 +273,30 @@ func (e *SambaSIDTakenError) Error() string {
 	return fmt.Sprintf("sambaSID %s already belongs to %s", e.SID, e.Holder)
 }
 
+// sambaSIDPattern is an account SID: a domain SID and a RID.
+var sambaSIDPattern = regexp.MustCompile(`^S-1-\d+(-\d+)+$`)
+
+// checkSambaSIDFree refuses a SID another entry than exceptDN carries. The
+// directory does not keep sambaSID unique; Windows takes two entries with one
+// SID for one principal.
+func (c *Client) checkSambaSIDFree(sid, exceptDN string) error {
+	holders, err := c.Search(c.config.BaseDN, fmt.Sprintf("(sambaSID=%s)", ldap.EscapeFilter(sid)), []string{"uid", "cn"})
+	if err != nil {
+		return fmt.Errorf("check sambaSID %s: %w", sid, err)
+	}
+	for _, h := range holders {
+		if strings.EqualFold(h.DN, exceptDN) {
+			continue
+		}
+		holder := h.GetAttributeValue("uid")
+		if holder == "" {
+			holder = h.GetAttributeValue("cn")
+		}
+		return &SambaSIDTakenError{SID: sid, Holder: holder}
+	}
+	return nil
+}
+
 // addSambaAttributes puts a new account's Samba attributes on its Add, after
 // checking that the SID it derives is free.
 func (c *Client) addSambaAttributes(addReq *ldap.AddRequest, req CreateUserRequest) error {
@@ -283,16 +308,8 @@ func (c *Client) addSambaAttributes(addReq *ldap.AddRequest, req CreateUserReque
 		}
 	}
 	sid := domain.AccountSID(req.UIDNumber)
-	holders, err := c.Search(c.config.BaseDN, fmt.Sprintf("(sambaSID=%s)", ldap.EscapeFilter(sid)), []string{"uid", "cn"})
-	if err != nil {
-		return fmt.Errorf("check sambaSID %s: %w", sid, err)
-	}
-	if len(holders) > 0 {
-		holder := holders[0].GetAttributeValue("uid")
-		if holder == "" {
-			holder = holders[0].GetAttributeValue("cn")
-		}
-		return &SambaSIDTakenError{SID: sid, Holder: holder}
+	if err := c.checkSambaSIDFree(sid, ""); err != nil {
+		return err
 	}
 
 	s := req.Samba
