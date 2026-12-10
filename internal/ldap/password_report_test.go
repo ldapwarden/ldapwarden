@@ -82,3 +82,45 @@ func TestBuildPasswordReportCapsListsButNotCounts(t *testing.T) {
 		t.Fatalf("count=%d listed=%d truncated=%v", f.Count, len(f.Accounts), f.Truncated)
 	}
 }
+
+// TestPasswordReportTellsPrefixedHashesFromCleartext is the production case
+// that prompted it: "!{CRYPT}..." and "!{SSHA}..." reported as cleartext.
+func TestPasswordReportTellsPrefixedHashesFromCleartext(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	accounts := []passwordFacts{
+		{UID: "clear", Hashes: ClassifyPasswordHashes([]string{"hunter2"}), ChangedAt: &now},
+		{UID: "locked-crypt", Hashes: ClassifyPasswordHashes([]string{"!{CRYPT}$6$s$h"}), ChangedAt: &now},
+		{UID: "locked-ssha", Hashes: ClassifyPasswordHashes([]string{"!{SSHA}x"}), ChangedAt: &now},
+		{UID: "ssha", Hashes: ClassifyPasswordHashes([]string{"{SSHA}y"}), ChangedAt: &now},
+	}
+	report := buildPasswordReport(accounts, now, 0)
+
+	byCode := map[string]ReportFinding{}
+	for _, f := range report.Findings {
+		byCode[f.Code] = f
+	}
+	if f := byCode[FindingCleartext]; f.Count != 1 || f.Accounts[0].UID != "clear" {
+		t.Errorf("cleartext = %+v, want the real cleartext alone", f)
+	}
+	prefixed := byCode[FindingPrefixDisabled]
+	if prefixed.Count != 2 || prefixed.Severity != SeverityCritical {
+		t.Fatalf("prefix_disabled = %+v, want both locked accounts, critical", prefixed)
+	}
+	if prefixed.Accounts[0].Detail != "!{CRYPT}" || prefixed.Accounts[1].Detail != "!{SSHA}" {
+		t.Errorf("details = %q, %q", prefixed.Accounts[0].Detail, prefixed.Accounts[1].Detail)
+	}
+	if report.Findings[0].Code != FindingCleartext || report.Findings[1].Code != FindingPrefixDisabled {
+		t.Errorf("order = %s, %s: cleartext first, then prefixed", report.Findings[0].Code, report.Findings[1].Code)
+	}
+
+	// The scheme table keeps a locked SSHA apart from an active one.
+	var sshaRows []HashStrength
+	for _, s := range report.Schemes {
+		if s.Scheme == "SSHA" {
+			sshaRows = append(sshaRows, s.Strength)
+		}
+	}
+	if len(sshaRows) != 2 {
+		t.Errorf("SSHA rows = %v, want one prefixed and one weak", sshaRows)
+	}
+}

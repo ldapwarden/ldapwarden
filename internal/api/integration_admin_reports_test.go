@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	ldaplib "github.com/go-ldap/ldap/v3"
+
 	"github.com/ldapwarden/ldapwarden/internal/ldap"
 )
 
@@ -61,6 +63,83 @@ func TestIntegration_PasswordReport(t *testing.T) {
 }
 
 // A memberUid naming nobody is the leftover the hygiene report exists to find.
+// A hash locked the /etc/shadow way, "!{SSHA}...", is compared by slapd as a
+// cleartext password: the stored string binds, the user's password does not.
+// The report tells it from real cleartext, and so does the user's page.
+func TestIntegration_PasswordReport_PrefixedHash(t *testing.T) {
+	env := setupTestServer(t)
+	token := loginAs(t, env, "admin", "admin123").Token
+	user := createTestUser(t, env, token)
+
+	// A real {SSHA} of "testpass", the password createTestUser sets.
+	stored := "!{SSHA}iOBRFxkIj0WVimhexiIq23dBzUou5bjf"
+	mod := ldaplib.NewModifyRequest(user.DN, nil)
+	mod.Replace("userPassword", []string{stored})
+	if err := env.LDAP.Modify(mod); err != nil {
+		t.Fatalf("write prefixed hash: %v", err)
+	}
+
+	// What the finding says about the directory, checked against the directory.
+	if err := env.LDAP.Bind(user.DN, "testpass"); err == nil {
+		t.Error("the user's password still binds behind the '!'")
+	}
+	if err := env.LDAP.Bind(user.DN, stored); err != nil {
+		t.Errorf("the stored string does not bind (%v): the finding's explanation would be wrong", err)
+	}
+
+	// A directory with olcPPolicyHashCleartext — the bundled one — takes the
+	// value for a cleartext password and stores its hash instead: the "!" never
+	// reaches the attribute, and there is nothing for the report to classify.
+	// The binds above behave the same either way.
+	entry, err := env.LDAP.GetEntry(user.DN, []string{"userPassword"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := entry.GetAttributeValue("userPassword"); got != stored {
+		t.Skipf("the directory stored %.8s… instead of the value written (olcPPolicyHashCleartext?): no prefixed hash to report", got)
+	}
+
+	resp, body := doJSON(t, env, http.MethodGet, "/api/admin/reports/passwords", nil, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, body)
+	}
+	var report ldap.PasswordReport
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range report.Findings {
+		for _, a := range f.Accounts {
+			if a.UID != user.UID {
+				continue
+			}
+			switch f.Code {
+			case ldap.FindingCleartext:
+				t.Errorf("%s reported as cleartext", user.UID)
+			case ldap.FindingPrefixDisabled:
+				found = true
+				if a.Detail != "!{SSHA}" || f.Severity != ldap.SeverityCritical {
+					t.Errorf("finding = %+v, account = %+v", f, a)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Errorf("%s not reported as prefix_disabled", user.UID)
+	}
+	if strings.Contains(string(body), stored) {
+		t.Error("the report carries the stored value")
+	}
+
+	resp, body = doJSON(t, env, http.MethodGet, userPath(user.DN), nil, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get user: status=%d", resp.StatusCode)
+	}
+	if !strings.Contains(string(body), `"strength":"prefix_disabled"`) || strings.Contains(string(body), stored) {
+		t.Errorf("user's password storage = %s", body)
+	}
+}
+
 func TestIntegration_DirectoryHygiene_FindsDanglingMemberUID(t *testing.T) {
 	env := setupTestServer(t)
 	token := loginAs(t, env, "admin", "admin123").Token

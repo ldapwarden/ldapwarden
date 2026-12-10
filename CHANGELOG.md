@@ -33,6 +33,17 @@ of it.
   provider the only way in. Sign-ins are audited with their method, and the
   admin *Sessions* page shows it. See *Single sign-on (OIDC)* in the README.
 
+### Fixed
+
+- **A hash locked with a `!` was reported as a cleartext password.** Values such
+  as `!{CRYPT}$6$…` or `!{SSHA}…`, written by tools that lock a password the
+  `/etc/shadow` way, are now reported apart, with their real scheme: *Locked with
+  a "!" before the hash*, still critical. slapd does not know the convention and
+  compares the whole value as a cleartext password, so the user's password no
+  longer works but the stored string does — whoever reads `userPassword` can sign
+  in as the account, which the app shows as active. The report and the user's
+  Security tab say so, and point at Lock and Remove password instead.
+
 ### Changed
 
 - **`objectClasses` on `POST /api/users` and in the CSV import is now checked.**

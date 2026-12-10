@@ -28,6 +28,18 @@ func TestClassifyPasswordHash(t *testing.T) {
 		{"{ARGON2}$argon2id$v=19$m=65536,t=2,p=1$salt$hash", "ARGON2", "Argon2", HashStrong},
 		{"{SASL}jdoe@EXAMPLE.ORG", "SASL", "Delegated to SASL", HashExternal},
 		{"{FANCY}xyz", "FANCY", "FANCY", HashUnknown},
+		// Locked the shadow way: the scheme behind the "!" is reported, graded by
+		// what slapd does with the value, which is compare it as cleartext.
+		{"!{CRYPT}$6$ACG1SsCA4$hash", "CRYPT", "SHA-512 crypt", HashPrefixDisabled},
+		{"!{SSHA}Mm/GaUwtW6ph5Mm5Pz8GgiULbPg", "SSHA", "Salted SHA-1", HashPrefixDisabled},
+		{"!!{SSHA}Mm/GaUwt", "SSHA", "Salted SHA-1", HashPrefixDisabled},
+		{"!{FANCY}xyz", "FANCY", "FANCY", HashPrefixDisabled},
+		// A "!" before something that is no scheme is plain cleartext.
+		{"!secret", "CLEARTEXT", "Cleartext", HashCleartext},
+		{"!{}x", "CLEARTEXT", "Cleartext", HashCleartext},
+		{"!{unterminated", "CLEARTEXT", "Cleartext", HashCleartext},
+		{"!{CLEARTEXT}secret", "CLEARTEXT", "Cleartext", HashCleartext},
+		{"!", "CLEARTEXT", "Cleartext", HashCleartext},
 	}
 	for _, c := range cases {
 		got := ClassifyPasswordHash(c.value)

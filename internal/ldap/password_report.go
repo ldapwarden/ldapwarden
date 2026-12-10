@@ -77,15 +77,18 @@ type PasswordReport struct {
 
 // Report finding codes. The UI owns the sentences; these are the contract.
 const (
-	FindingCleartext    = "cleartext"
-	FindingWeakHash     = "weak_hash"
-	FindingNTHash       = "nt_hash"
-	FindingUnknownHash  = "unknown_hash"
-	FindingStale        = "stale"
-	FindingNoChangeDate = "no_change_date"
-	FindingMustChange   = "must_change"
-	FindingGraceLogins  = "grace_logins"
-	FindingNoPassword   = "no_password"
+	FindingCleartext = "cleartext"
+	// FindingPrefixDisabled: a "!"-prefixed hash, which slapd compares as
+	// cleartext; see HashPrefixDisabled.
+	FindingPrefixDisabled = "prefix_disabled"
+	FindingWeakHash       = "weak_hash"
+	FindingNTHash         = "nt_hash"
+	FindingUnknownHash    = "unknown_hash"
+	FindingStale          = "stale"
+	FindingNoChangeDate   = "no_change_date"
+	FindingMustChange     = "must_change"
+	FindingGraceLogins    = "grace_logins"
+	FindingNoPassword     = "no_password"
 )
 
 // passwordReportAttributes is everything the report reads, and no more: the
@@ -185,7 +188,12 @@ func buildPasswordReport(accounts []passwordFacts, now time.Time, maxAgeDays int
 		}
 	}
 
-	type schemeKey struct{ scheme, algorithm string }
+	// Strength is part of the key: an SSHA value and a "!"-prefixed SSHA value
+	// are the same scheme with different consequences.
+	type schemeKey struct {
+		scheme, algorithm string
+		strength          HashStrength
+	}
 	schemes := map[schemeKey]*SchemeCount{}
 	staleBefore := now.AddDate(0, 0, -maxAgeDays)
 
@@ -195,7 +203,7 @@ func buildPasswordReport(accounts []passwordFacts, now time.Time, maxAgeDays int
 
 	for _, a := range accounts {
 		for _, h := range a.Hashes {
-			key := schemeKey{h.Scheme, h.Algorithm}
+			key := schemeKey{h.Scheme, h.Algorithm, h.Strength}
 			if schemes[key] == nil {
 				schemes[key] = &SchemeCount{Scheme: h.Scheme, Algorithm: h.Algorithm, Strength: h.Strength}
 			}
@@ -218,6 +226,8 @@ func buildPasswordReport(accounts []passwordFacts, now time.Time, maxAgeDays int
 		switch weakest.Strength {
 		case HashCleartext:
 			add(FindingCleartext, SeverityCritical, a, "")
+		case HashPrefixDisabled:
+			add(FindingPrefixDisabled, SeverityCritical, a, "!{"+weakest.Scheme+"}")
 		case HashWeak:
 			add(FindingWeakHash, SeverityWarning, a, weakest.Algorithm)
 		case HashUnknown:
@@ -254,7 +264,7 @@ func buildPasswordReport(accounts []passwordFacts, now time.Time, maxAgeDays int
 	})
 
 	order := []string{
-		FindingCleartext, FindingWeakHash, FindingNTHash, FindingGraceLogins, FindingStale,
+		FindingCleartext, FindingPrefixDisabled, FindingWeakHash, FindingNTHash, FindingGraceLogins, FindingStale,
 		FindingUnknownHash, FindingMustChange, FindingNoChangeDate, FindingNoPassword,
 	}
 	for _, code := range order {

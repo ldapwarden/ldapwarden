@@ -256,7 +256,7 @@ export type Lockout = z.infer<typeof LockoutSchema>
 
 // How one userPassword value is stored. See ClassifyPasswordHash in
 // internal/ldap/password_hash.go.
-export const HashStrengthSchema = z.enum(['cleartext', 'weak', 'strong', 'external', 'unknown'])
+export const HashStrengthSchema = z.enum(['cleartext', 'prefix_disabled', 'weak', 'strong', 'external', 'unknown'])
 export type HashStrength = z.infer<typeof HashStrengthSchema>
 
 export const PasswordHashSchema = z.object({

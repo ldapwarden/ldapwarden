@@ -38,6 +38,11 @@ const FINDINGS: Record<string, { title: string; description: string }> = {
     description:
       'Anyone who can read userPassword — a backup, an LDIF export, a replica, a loose ACL — reads the password. Set a new password through this app: the password policy overlay hashes it.',
   },
+  prefix_disabled: {
+    title: 'Locked with a "!" before the hash',
+    description:
+      'The /etc/shadow way of locking a password (passwd -l), carried into the directory by some tools. slapd does not know it: a value that does not start with "{" is compared as a cleartext password. The user\'s own password no longer matches, which was the intent — but the stored string itself does, so whoever reads userPassword can sign in as this account, and this app sees it as active. To disable an account, lock it here (enforced by the password policy) and remove its password.',
+  },
   weak_hash: {
     title: 'Stored under a fast hash',
     description:

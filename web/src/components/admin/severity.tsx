@@ -16,6 +16,7 @@ export function SeverityIcon({ severity, className }: { severity: FindingSeverit
 
 const STRENGTH = {
   cleartext: { label: 'Cleartext', className: 'border-destructive/40 bg-destructive/10 text-destructive' },
+  prefix_disabled: { label: 'Locked with !', className: 'border-destructive/40 bg-destructive/10 text-destructive' },
   weak: { label: 'Weak', className: 'border-warning/40 bg-warning/10 text-warning' },
   unknown: { label: 'Unknown', className: 'border-border bg-muted text-muted-foreground' },
   external: { label: 'External', className: 'border-info/40 bg-info/10 text-info' },

@@ -246,7 +246,11 @@ MVP implemented with:
 - **A password's strength is not in the directory.** Only its hash is, so
   `passwordHashes` and the password report grade the *storage* (`ClassifyPasswordHash`
   in `internal/ldap/password_hash.go`), never the password — and never return the
-  value. A value without a `{SCHEME}` prefix is cleartext, whatever it looks like.
+  value. A value without a `{SCHEME}` prefix is cleartext, whatever it looks like —
+  including `!{SSHA}…`, a hash locked the `/etc/shadow` way, which slapd compares as
+  a cleartext password: the user's password stops matching, the stored string itself
+  binds. It is reported apart (`prefix_disabled`), with its real scheme, and the app
+  does not count it as locked.
   The strength of a *new* password is estimated client-side by zxcvbn
   (`lib/password-strength.ts`), as advice: the directory enforces only its policy.
   A weak hash is replaced only when the password next changes.

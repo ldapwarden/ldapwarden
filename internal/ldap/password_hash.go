@@ -15,6 +15,14 @@ const (
 	// HashCleartext: the password is stored as is. Anyone who can read
 	// userPassword can read the password.
 	HashCleartext HashStrength = "cleartext"
+	// HashPrefixDisabled: a hash behind a "!", the /etc/shadow way of locking a
+	// password (passwd -l), which some tools carry into the directory. slapd
+	// does not know the convention: without a leading "{" it compares the value
+	// as cleartext. The user's own password no longer matches — the intent —
+	// but the stored string itself does, so whoever reads userPassword can bind
+	// with it. Not the user's password exposed; a working credential all the
+	// same.
+	HashPrefixDisabled HashStrength = "prefix_disabled"
 	// HashWeak: a fast digest (MD5, SHA-1, single-round SHA-2, DES crypt).
 	// Salted or not, a GPU tries billions of candidates a second against it.
 	HashWeak HashStrength = "weak"
@@ -31,12 +39,16 @@ const (
 // hashStrengthRank orders strengths from worst to best, for "the weakest value
 // on this entry". External and unknown sit between weak and strong: neither is
 // a known problem, neither is known to be fine.
+//
+// Cleartext ranks below a prefixed hash: both let a reader bind, but cleartext
+// also hands over the person's password, which may open more than this account.
 var hashStrengthRank = map[HashStrength]int{
-	HashCleartext: 0,
-	HashWeak:      1,
-	HashUnknown:   2,
-	HashExternal:  3,
-	HashStrong:    4,
+	HashCleartext:      0,
+	HashPrefixDisabled: 1,
+	HashWeak:           2,
+	HashUnknown:        3,
+	HashExternal:       4,
+	HashStrong:         5,
 }
 
 // PasswordHash describes one userPassword value without carrying it.
@@ -113,8 +125,18 @@ var cryptPrefixes = []struct {
 // ClassifyPasswordHash reads the scheme of one userPassword value.
 //
 // A value without a {SCHEME} prefix is cleartext: that is how slapd compares it,
-// so that is what it is, whatever it looks like.
+// so that is what it is, whatever it looks like — with one exception told apart,
+// "!{SCHEME}...", a hash locked the shadow way (HashPrefixDisabled). It is
+// compared as cleartext too, but what it exposes is the stored string, not the
+// person's password, and the scheme behind the "!" is reported.
 func ClassifyPasswordHash(value string) PasswordHash {
+	if inner := strings.TrimLeft(value, "!"); inner != value && strings.HasPrefix(inner, "{") && strings.IndexByte(inner, '}') > 1 {
+		h := ClassifyPasswordHash(inner)
+		if h.Strength != HashCleartext {
+			h.Strength = HashPrefixDisabled
+			return h
+		}
+	}
 	if !strings.HasPrefix(value, "{") {
 		return PasswordHash{Scheme: "CLEARTEXT", Algorithm: "Cleartext", Strength: HashCleartext}
 	}
