@@ -385,6 +385,52 @@ func (c *Client) GetUser(dn string) (*User, error) {
 	return &user, nil
 }
 
+// Expired reports whether the account's pwdEndTime has passed, the test the
+// directory applies at bind time. A value that does not parse counts as no
+// expiry, as it does in the listings.
+func (u *User) Expired(now time.Time) bool {
+	expiresAt, ok := parseGeneralizedTime(u.PwdEndTime)
+	return ok && !expiresAt.After(now)
+}
+
+// GetUserByAttribute finds the one person whose attribute equals value, with the
+// lock resolved as GetUser does. Only uid and mail are accepted: they are the
+// attributes a sign-in may be matched on (config.OIDCLDAPAttributes).
+//
+// Zero matches and several are both errors. Several is not a tie to break: two
+// people sharing an address cannot be told apart by it, and picking one would
+// sign in whoever happened to come first.
+func (c *Client) GetUserByAttribute(attribute, value string) (*User, error) {
+	if attribute != "uid" && attribute != "mail" {
+		return nil, fmt.Errorf("users cannot be looked up by %q", attribute)
+	}
+	if value == "" {
+		return nil, fmt.Errorf("empty %s", attribute)
+	}
+	filter := fmt.Sprintf("(%s=%s)", attribute, ldap.EscapeFilter(value))
+	entries, err := c.Search(c.UserBaseDN(), filter, defaultUserAttributes)
+	if err != nil {
+		return nil, err
+	}
+	switch len(entries) {
+	case 0:
+		return nil, ErrUserNotFound
+	case 1:
+		user := entryToUser(entries[0])
+		user.Lockout = c.newLockoutResolver().resolve(user.PwdAccountLockedTime, user.PwdPolicySubentry)
+		return &user, nil
+	default:
+		return nil, fmt.Errorf("%w: %d entries have %s=%s", ErrUserAmbiguous, len(entries), attribute, value)
+	}
+}
+
+// ErrUserNotFound and ErrUserAmbiguous are what GetUserByAttribute answers when
+// the value does not designate exactly one person.
+var (
+	ErrUserNotFound  = errors.New("no such user")
+	ErrUserAmbiguous = errors.New("several users match")
+)
+
 func (c *Client) GetUserByUID(uid string) (*User, error) {
 	entries, err := c.Search(c.UserBaseDN(), fmt.Sprintf("(uid=%s)", ldap.EscapeFilter(uid)), defaultUserAttributes)
 	if err != nil {

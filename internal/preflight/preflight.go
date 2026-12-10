@@ -21,6 +21,7 @@ import (
 	"github.com/robfig/cron/v3"
 
 	"github.com/ldapwarden/ldapwarden/internal/api"
+	"github.com/ldapwarden/ldapwarden/internal/auth"
 	"github.com/ldapwarden/ldapwarden/internal/config"
 	"github.com/ldapwarden/ldapwarden/internal/ldap"
 	"github.com/ldapwarden/ldapwarden/internal/scheduler"
@@ -111,6 +112,8 @@ func Static(cfg *config.Config, loadErr error) *Report {
 		r.add(OK, "secrets", "no in-repo default secret is in use")
 	}
 
+	checkOIDC(r, cfg)
+
 	if _, err := api.ParseTrustedProxies(cfg.App.TrustedProxies); err != nil {
 		r.add(Error, "config", "LDAPWARDEN_TRUSTED_PROXIES: %v", err)
 	}
@@ -181,6 +184,43 @@ func checkSchedules(r *Report, tasks config.ScheduledTasksConfig) {
 func Connected(ctx context.Context, r *Report, cfg *config.Config) {
 	checkDatabase(ctx, r, cfg.Database.URL)
 	checkDirectory(r, cfg)
+	checkIdentityProvider(ctx, r, cfg)
+}
+
+// checkOIDC reports the single sign-on settings, which the server refuses to
+// start with when they do not hold together.
+func checkOIDC(r *Report, cfg *config.Config) {
+	if err := config.ValidateOIDC(cfg.OIDC, cfg.App.DevMode); err != nil {
+		r.addErrors(Error, "oidc", err)
+		return
+	}
+	if !cfg.OIDC.Enabled() {
+		return
+	}
+	r.add(OK, "oidc", "single sign-on through %s, matching claim %q to %s; callback %s",
+		cfg.OIDC.IssuerURL, cfg.OIDC.Claim, cfg.OIDC.LDAPAttribute, cfg.OIDC.RedirectURL)
+	if cfg.OIDC.ClientSecret == "" {
+		r.add(Warn, "oidc", "OIDC_CLIENT_SECRET is not set: only a provider that registered this app as a public client will accept the code exchange")
+	}
+	if !cfg.OIDC.PasswordLogin {
+		r.add(Warn, "oidc", "OIDC_PASSWORD_LOGIN=false: when %s is down, nobody can sign in, admins included", cfg.OIDC.IssuerURL)
+	}
+}
+
+// checkIdentityProvider reads the provider's discovery document, as the first
+// single sign-on would.
+func checkIdentityProvider(ctx context.Context, r *Report, cfg *config.Config) {
+	if !cfg.OIDC.Enabled() || config.ValidateOIDC(cfg.OIDC, cfg.App.DevMode) != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	o := auth.NewAuthService(nil, nil, 0, "").EnableOIDC(cfg.OIDC, cfg.Session.Secret)
+	if err := o.Discover(ctx); err != nil {
+		r.add(Error, "oidc", "cannot read the provider's discovery document: %v", err)
+		return
+	}
+	r.add(OK, "oidc", "the provider at %s answers", cfg.OIDC.IssuerURL)
 }
 
 func checkDatabase(ctx context.Context, r *Report, databaseURL string) {

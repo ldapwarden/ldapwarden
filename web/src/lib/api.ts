@@ -184,8 +184,18 @@ export const SessionSchema = z.object({
   mail: z.string().optional(),
   roleName: z.string(),
   permissions: z.array(z.string()),
+  // How the session was opened; absent on sessions older than the field.
+  authMethod: z.enum(['password', 'oidc']).optional(),
   expiresAt: z.string(),
 })
+
+// AuthMethodsSchema is how one may sign in, asked by the login page before
+// anyone has a session.
+export const AuthMethodsSchema = z.object({
+  password: z.boolean(),
+  oidc: z.object({ label: z.string() }).optional(),
+})
+export type AuthMethods = z.infer<typeof AuthMethodsSchema>
 
 export const LoginResponseSchema = z.object({
   token: z.string(),
@@ -836,6 +846,17 @@ export const ConfigResponseSchema = z.object({
     from: ConfigValueSchema,
     ssl: ConfigValueSchema,
   }),
+  oidc: z.object({
+    enabled: z.boolean(),
+    issuerUrl: ConfigValueSchema,
+    clientId: ConfigValueSchema,
+    clientSecret: ConfigValueSchema,
+    redirectUrl: ConfigValueSchema,
+    scopes: ConfigValueSchema,
+    claim: ConfigValueSchema,
+    ldapAttribute: ConfigValueSchema,
+    passwordLogin: ConfigValueSchema,
+  }),
 })
 
 export const PasswordResetInfoSchema = z.object({
@@ -1119,6 +1140,7 @@ export const ActiveSessionSchema = z.object({
   userUid: z.string(),
   displayName: z.string(),
   roleName: z.string(),
+  authMethod: z.enum(['password', 'oidc']).optional(),
   createdAt: z.string(),
   expiresAt: z.string(),
   current: z.boolean(),
@@ -1201,6 +1223,9 @@ export const api = {
 
     logout: () =>
       fetchApi('/auth/logout', { method: 'POST' }),
+
+    methods: (signal?: AbortSignal) =>
+      fetchApi('/auth/methods', {}, AuthMethodsSchema, signal),
 
     me: (signal?: AbortSignal) =>
       fetchApi('/auth/me', {}, SessionSchema, signal),

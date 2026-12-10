@@ -56,6 +56,7 @@ function SessionsPage() {
                 <TableRow>
                   <TableHead>Account</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead>Method</TableHead>
                   <TableHead>Signed in</TableHead>
                   <TableHead>Expires</TableHead>
                   <TableHead className="w-0" />
@@ -63,9 +64,9 @@ function SessionsPage() {
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableSkeletonRows columns={5} rows={3} />
+                  <TableSkeletonRows columns={6} rows={3} />
                 ) : sessions.length === 0 ? (
-                  <TableEmptyState colSpan={5} icon={MonitorSmartphone} title="No active sessions" />
+                  <TableEmptyState colSpan={6} icon={MonitorSmartphone} title="No active sessions" />
                 ) : (
                   sessions.map((session) => (
                     <TableRow key={session.id}>
@@ -83,6 +84,7 @@ function SessionsPage() {
                         )}
                       </TableCell>
                       <TableCell className="capitalize">{session.roleName}</TableCell>
+                      <TableCell className="text-sm">{session.authMethod === 'oidc' ? 'Single sign-on' : 'Password'}</TableCell>
                       <TableCell className="whitespace-nowrap text-sm">{new Date(session.createdAt).toLocaleString()}</TableCell>
                       <TableCell className="whitespace-nowrap text-sm">{new Date(session.expiresAt).toLocaleString()}</TableCell>
                       <TableCell>

@@ -1,6 +1,10 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { KeyRound } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
+import { api } from '@/lib/api'
+import { ssoErrorMessage, ssoLoginHref } from '@/lib/sso'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -9,9 +13,11 @@ import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/
 import { Callout } from '@/components/ui/callout'
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string; reason?: 'expired' } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; reason?: 'expired'; sso_error?: string } => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
     reason: search.reason === 'expired' ? 'expired' : undefined,
+    // Set by the server when single sign-on fails; see lib/sso.ts.
+    sso_error: typeof search.sso_error === 'string' ? search.sso_error : undefined,
   }),
   component: LoginPage,
 })
@@ -28,7 +34,17 @@ function safeRedirect(target: string | undefined): string {
 function LoginPage() {
   const { login, isAuthenticated } = useAuth()
   const router = useRouter()
-  const { redirect, reason } = Route.useSearch()
+  const { redirect, reason, sso_error: ssoError } = Route.useSearch()
+  // Which ways in this deployment offers. Until it answers — or if it cannot —
+  // the password form shows, as it always has.
+  const { data: methods } = useQuery({
+    queryKey: ['auth-methods'],
+    queryFn: ({ signal }) => api.auth.methods(signal),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const passwordAllowed = methods?.password ?? true
+  const sso = methods?.oidc
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -149,47 +165,72 @@ function LoginPage() {
           <div className="flex justify-center mb-4">
             <img src="/ldapwarden-logo.svg" alt="LDAP Warden" className="h-24 w-auto" />
           </div>
-          <CardDescription>Sign in with your LDAP credentials</CardDescription>
+          <CardDescription>
+            {passwordAllowed ? 'Sign in with your LDAP credentials' : 'Sign in through your identity provider'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-4">
             {error ? (
               <Callout variant="error">
                 {error}
+              </Callout>
+            ) : ssoError ? (
+              <Callout variant="error">
+                {ssoErrorMessage(ssoError)}
               </Callout>
             ) : reason === 'expired' ? (
               <Callout variant="warning">
                 Your session expired. Sign in to continue{redirect ? ' where you left off' : ''}.
               </Callout>
             ) : null}
-            <div className="space-y-2">
-              <Label htmlFor="username">Username or email</Label>
-              <Input
-                id="username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter your username or email"
-                autoComplete="username"
-                required
-                autoFocus
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <PasswordInput
-                id="password"
-                value={password}
-                onValueChange={setPassword}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                required
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Signing in...' : 'Sign In'}
-            </Button>
-          </form>
+            {sso && (
+              <Button asChild variant={passwordAllowed ? 'outline' : 'default'} className="w-full">
+                <a href={ssoLoginHref(safeRedirect(redirect))}>
+                  <KeyRound className="h-4 w-4 mr-2" aria-hidden="true" />
+                  {sso.label}
+                </a>
+              </Button>
+            )}
+            {sso && passwordAllowed && (
+              <div className="flex items-center gap-3 text-xs text-muted-foreground" role="separator">
+                <div className="h-px flex-1 bg-border" />
+                or with your password
+                <div className="h-px flex-1 bg-border" />
+              </div>
+            )}
+            {passwordAllowed && (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="username">Username or email</Label>
+                  <Input
+                    id="username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Enter your username or email"
+                    autoComplete="username"
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <PasswordInput
+                    id="password"
+                    value={password}
+                    onValueChange={setPassword}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? 'Signing in...' : 'Sign In'}
+                </Button>
+              </form>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

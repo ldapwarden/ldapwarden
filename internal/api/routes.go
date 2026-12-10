@@ -93,6 +93,11 @@ func (s *Server) setupRoutes() chi.Router {
 		r.Route("/auth", func(r chi.Router) {
 			r.Use(maxBodyBytes(defaultMaxBodyBytes))
 			r.With(loginRateLimit()).Post("/login", s.handleLogin)
+			// Public: the login page asks before anyone has a session.
+			r.Get("/methods", s.handleAuthMethods)
+			// Single sign-on. Both are browser navigations, not API calls.
+			r.With(loginRateLimit()).Get("/oidc/login", s.handleOIDCLogin)
+			r.With(loginRateLimit()).Get("/oidc/callback", s.handleOIDCCallback)
 
 			r.Group(func(r chi.Router) {
 				r.Use(s.authMiddleware)

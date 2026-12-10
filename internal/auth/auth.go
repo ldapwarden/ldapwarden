@@ -19,14 +19,18 @@ const (
 )
 
 type Session struct {
-	ID          string    `json:"id"`
-	UserDN      string    `json:"userDn"`
-	UserUID     string    `json:"userUid"`
-	DisplayName string    `json:"displayName"`
-	Mail        string    `json:"mail,omitempty"`
-	RoleName    string    `json:"roleName"`
-	Permissions []string  `json:"permissions"`
-	ExpiresAt   time.Time `json:"expiresAt"`
+	ID          string   `json:"id"`
+	UserDN      string   `json:"userDn"`
+	UserUID     string   `json:"userUid"`
+	DisplayName string   `json:"displayName"`
+	Mail        string   `json:"mail,omitempty"`
+	RoleName    string   `json:"roleName"`
+	Permissions []string `json:"permissions"`
+	// AuthMethod is how the session was opened: MethodPassword or MethodOIDC.
+	// Empty on sessions created before it was recorded, which were all password
+	// sign-ins.
+	AuthMethod string    `json:"authMethod,omitempty"`
+	ExpiresAt  time.Time `json:"expiresAt"`
 }
 
 type AuthService struct {
@@ -34,6 +38,8 @@ type AuthService struct {
 	sessionStore SessionStore
 	sessionTTL   time.Duration
 	adminGroup   string
+	// oidc is nil unless single sign-on is configured (EnableOIDC).
+	oidc *OIDC
 }
 
 type SessionStore interface {
@@ -74,6 +80,12 @@ type LoginResponse struct {
 	Session *Session `json:"session"`
 }
 
+// Sign-in methods, recorded on the session and in the audit log.
+const (
+	MethodPassword = "password"
+	MethodOIDC     = "oidc"
+)
+
 func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*LoginResponse, error) {
 	// The login form accepts either a uid or an email address.
 	user, err := s.ldapClient.GetUserByLogin(req.Username)
@@ -85,6 +97,13 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*LoginRespon
 		return nil, fmt.Errorf("invalid credentials")
 	}
 
+	return s.issueSession(ctx, user, MethodPassword)
+}
+
+// issueSession opens a session for a user whose identity has been established,
+// by a bind or by the identity provider. The role is decided here, from the
+// directory, whichever way the user signed in.
+func (s *AuthService) issueSession(ctx context.Context, user *ldap.User, method string) (*LoginResponse, error) {
 	token, err := generateToken()
 	if err != nil {
 		return nil, fmt.Errorf("generate token: %w", err)
@@ -122,6 +141,7 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*LoginRespon
 		Mail:        user.Mail,
 		RoleName:    roleName,
 		Permissions: permissions,
+		AuthMethod:  method,
 		ExpiresAt:   time.Now().Add(s.sessionTTL),
 	}
 

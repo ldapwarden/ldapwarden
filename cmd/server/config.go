@@ -26,5 +26,8 @@ func loadConfig() (*config.Config, error) {
 	if _, err := ldap.TLSConfig(cfg.LDAP); err != nil {
 		return nil, fmt.Errorf("LDAP TLS configuration: %w", err)
 	}
+	if err := config.ValidateOIDC(cfg.OIDC, cfg.App.DevMode); err != nil {
+		return nil, fmt.Errorf("single sign-on configuration: %w", err)
+	}
 	return cfg, nil
 }

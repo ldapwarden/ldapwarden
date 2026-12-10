@@ -9,6 +9,18 @@ of it.
 
 ## Unreleased
 
+### Added
+
+- **Optional OIDC single sign-on.** Set `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and
+  `OIDC_CLIENT_SECRET` and the login page offers a button that signs in through
+  the provider (authorization code flow with PKCE). The identity is matched to
+  one directory user (`OIDC_CLAIM` → `OIDC_LDAP_ATTRIBUTE`, `preferred_username`
+  → `uid` by default); someone the directory does not hold is refused, the role
+  still comes from `LDAPWARDEN_ADMIN_GROUP`, and a locked or expired account is
+  refused even though no bind takes place. `OIDC_PASSWORD_LOGIN=false` makes the
+  provider the only way in. Sign-ins are audited with their method, and the
+  admin *Sessions* page shows it. See *Single sign-on (OIDC)* in the README.
+
 ## 2026.11.28.131726 — 2026-11-28
 
 Read **Upgrading** first if you run the bundled compose stack, or set

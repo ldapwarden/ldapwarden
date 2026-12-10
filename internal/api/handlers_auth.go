@@ -18,6 +18,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.passwordLoginAllowed() {
+		writeError(w, http.StatusForbidden, "password sign-in is disabled; use single sign-on")
+		return
+	}
+
 	if req.Username == "" || req.Password == "" {
 		writeError(w, http.StatusBadRequest, "username and password are required")
 		return
@@ -36,7 +41,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = s.auditLogger.LogWithActor(r.Context(), resp.Session.UserDN, resp.Session.UserUID, resp.Session.DisplayName,
-		audit.ActionLogin, audit.ResourceUser, resp.Session.UserDN, nil)
+		audit.ActionLogin, audit.ResourceUser, resp.Session.UserDN, map[string]interface{}{"method": auth.MethodPassword})
 
 	s.setSessionCookie(w, resp.Token)
 	writeJSON(w, http.StatusOK, resp)

@@ -44,6 +44,47 @@ curl -X POST http://localhost:8000/api/auth/login \
 }
 ```
 
+### Sign-in methods
+
+```http
+GET /api/auth/methods
+```
+
+Public. What the login page offers: `password` is `false` only when single
+sign-on is configured with `OIDC_PASSWORD_LOGIN=false`, in which case
+`POST /api/auth/login` answers `403`; `oidc` is absent when single sign-on is
+not configured.
+
+```json
+{ "password": true, "oidc": { "label": "Sign in with SSO" } }
+```
+
+### Single sign-on (OIDC)
+
+```http
+GET /api/auth/oidc/login?redirect=/users
+GET /api/auth/oidc/callback
+```
+
+Browser navigations, not API calls; both answer `404` when single sign-on is not
+configured, and share the login rate limit.
+
+`/oidc/login` sends the browser to the provider, with a short-lived signed cookie
+(`ldapwarden_oidc`) holding the state, nonce and PKCE verifier. `redirect` is
+where to land afterwards — a path on this site, anything else is replaced by `/`.
+
+`/oidc/callback` is where the provider sends the browser back. On success it sets
+the session cookie and redirects to `redirect`. On failure it redirects to
+`/login?sso_error=<reason>`, keeping `redirect`, where `reason` is one of
+`unavailable`, `denied`, `state`, `token`, `claim`, `email_unverified`,
+`unknown_user`, `ambiguous_user`, `locked`, `expired`, `internal`. Both outcomes
+are audited (`login` / `login.failed` with `method: "oidc"`).
+
+The session is that of the directory entry the configured claim designates, with
+the role its groups give it — exactly as after a password sign-in. Its
+`authMethod` (`password` or `oidc`) appears in `/api/auth/me` and in
+`/api/admin/sessions`.
+
 ### Logout
 
 ```http

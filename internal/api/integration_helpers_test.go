@@ -109,6 +109,9 @@ func setupTestServerWith(t *testing.T, adjust func(*config.Config)) *testEnv {
 
 	sessionStore := auth.NewPostgresSessionStore(pool)
 	authService := auth.NewAuthService(ldapClient, sessionStore, cfg.Session.TTL, cfg.App.AdminGroup)
+	if cfg.OIDC.Enabled() {
+		authService.EnableOIDC(cfg.OIDC, cfg.Session.Secret)
+	}
 	rbacService := rbac.NewRBAC(cfg.App.AdminGroup)
 	mailer := mail.NewMailer(&cfg.Mail, cfg.App.Organization, cfg.App.PublicURL)
 	auditLogger := audit.NewLogger(pool, mailer, cfg.App.AuditNotifyEmails)

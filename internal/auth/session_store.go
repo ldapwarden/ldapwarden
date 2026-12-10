@@ -108,13 +108,15 @@ func (s *PostgresSessionStore) DeleteByUserDNExcept(ctx context.Context, userDN,
 // a 256-bit random token, so it cannot be turned back into a cookie, and it is
 // what the revocation needs.
 type ActiveSession struct {
-	ID        string    `json:"id"`
-	UserDN    string    `json:"userDn"`
-	UserUID   string    `json:"userUid"`
-	Display   string    `json:"displayName"`
-	RoleName  string    `json:"roleName"`
-	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	ID       string `json:"id"`
+	UserDN   string `json:"userDn"`
+	UserUID  string `json:"userUid"`
+	Display  string `json:"displayName"`
+	RoleName string `json:"roleName"`
+	// AuthMethod is how the session was opened; see Session.AuthMethod.
+	AuthMethod string    `json:"authMethod,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
+	ExpiresAt  time.Time `json:"expiresAt"`
 }
 
 // List returns every live session, newest first. Sessions number in the dozens
@@ -144,6 +146,7 @@ func (s *PostgresSessionStore) List(ctx context.Context) ([]ActiveSession, error
 			a.UserUID = session.UserUID
 			a.Display = session.DisplayName
 			a.RoleName = session.RoleName
+			a.AuthMethod = session.AuthMethod
 		}
 		out = append(out, a)
 	}

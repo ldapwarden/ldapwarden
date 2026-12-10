@@ -26,6 +26,7 @@ type Config struct {
 	App            AppConfig
 	Mail           MailConfig
 	ScheduledTasks ScheduledTasksConfig
+	OIDC           OIDCConfig
 }
 
 type ScheduledTasksConfig struct {
@@ -210,12 +211,26 @@ func Load() (*Config, error) {
 			FromName: getEnv("MAIL_FROM_NAME", ""),
 			SSL:      getEnv("MAIL_SSL", "none"),
 		},
+		OIDC: OIDCConfig{
+			IssuerURL:     strings.TrimRight(getEnv("OIDC_ISSUER_URL", ""), "/"),
+			ClientID:      getEnv("OIDC_CLIENT_ID", ""),
+			ClientSecret:  l.secret("OIDC_CLIENT_SECRET", ""),
+			RedirectURL:   getEnv("OIDC_REDIRECT_URL", ""),
+			Scopes:        getEnvStringSlice("OIDC_SCOPES", []string{"openid", "profile", "email"}),
+			Claim:         getEnv("OIDC_CLAIM", "preferred_username"),
+			LDAPAttribute: getEnv("OIDC_LDAP_ATTRIBUTE", "uid"),
+			ButtonLabel:   getEnv("OIDC_BUTTON_LABEL", "Sign in with SSO"),
+			PasswordLogin: getEnvBool("OIDC_PASSWORD_LOGIN", true),
+		},
 		ScheduledTasks: ScheduledTasksConfig{
 			UsersExpiration:     getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_USERS_EXPIRATION", "42 3 * * *"),
 			PasswordsExpiration: getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_PASSWORDS_EXPIRATION", "42 3 * * *"),
 			TokensCleanup:       getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_TOKENS_CLEANUP", "17 * * * *"),
 			LockoutScan:         getEnvSchedule("LDAPWARDEN_SCHEDULED_TASKS_LOCKOUT_SCAN", "*/5 * * * *"),
 		},
+	}
+	if cfg.OIDC.RedirectURL == "" && cfg.OIDC.Enabled() {
+		cfg.OIDC.RedirectURL = strings.TrimRight(cfg.App.PublicURL, "/") + OIDCCallbackPath
 	}
 	if err := loadCollections(cfg); err != nil {
 		l.errs = append(l.errs, err)

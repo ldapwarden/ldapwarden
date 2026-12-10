@@ -64,7 +64,9 @@ ldap/                # OpenLDAP 2.6 image for the bundled stack: schema,
 ## API Endpoints
 See [docs/API.md](docs/API.md) for the full reference, including the query
 parameters the list endpoints accept.
-- `POST /api/auth/login` - LDAP bind authentication
+- `POST /api/auth/login` - LDAP bind authentication; 403 when `OIDC_PASSWORD_LOGIN=false`
+- `GET /api/auth/methods` - Public: password and/or OIDC, for the login page
+- `GET /api/auth/oidc/login`, `GET /api/auth/oidc/callback` - Optional OIDC single sign-on (browser navigations)
 - `POST /api/auth/logout` - Session invalidation
 - `GET /api/auth/me` - Current user info
 - `GET /api/overview` - Dashboard aggregates (counts, expiring accounts)
@@ -109,7 +111,7 @@ parameters the list endpoints accept.
 ## Current Status
 MVP implemented with:
 - Dashboard, User/Group CRUD with form-based editing
-- LDAP bind authentication
+- LDAP bind authentication, and optional OIDC single sign-on (`OIDC_*`)
 - Sessions in PostgreSQL (`internal/auth/session_store.go`); there is no Redis
 - Basic RBAC (admin/readonly roles)
 - Audit logging with per-attribute diffs and CSV export
@@ -142,6 +144,14 @@ MVP implemented with:
   attribute. Which policy applies needs `LDAP_DEFAULT_POLICY_DN` for entries
   without a `pwdPolicySubentry`, since `olcPPolicyDefault` lives in the unreadable
   `cn=config` — unset, such a lockout resolves to `unknown` and counts as locked.
+- **Signing in through OIDC skips the bind, and with it ppolicy.** A locked or
+  expired account is refused at bind time by the directory; a provider sign-in
+  never binds, so `checkAccountUsable` (`internal/auth/oidc.go`) refuses one on
+  `Lockout.Locked()` — `unknown` included — and `pwdEndTime`. The provider only
+  establishes *who*: the claim must match exactly one people entry
+  (`GetUserByAttribute`, `uid` or `mail`), nobody is provisioned on the fly, and the
+  role comes from `LDAPWARDEN_ADMIN_GROUP`, never from a claim. Matching by email
+  requires `email_verified`.
 - **The evidence of a lockout is perishable.** `pwdFailureTime` is
   NO-USER-MODIFICATION — slapd refuses it even from the rootdn, so tests have to
   produce real failed binds — and ppolicy prunes it to `pwdFailureCountInterval`,

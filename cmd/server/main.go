@@ -108,6 +108,13 @@ func run() error {
 
 	sessionStore := auth.NewPostgresSessionStore(pool)
 	authService := auth.NewAuthService(ldapClient, sessionStore, cfg.Session.TTL, cfg.App.AdminGroup)
+	if cfg.OIDC.Enabled() {
+		authService.EnableOIDC(cfg.OIDC, cfg.Session.Secret)
+		log.Printf("Single sign-on through %s", cfg.OIDC.IssuerURL)
+		if !cfg.OIDC.PasswordLogin {
+			log.Printf("Password sign-in is disabled (OIDC_PASSWORD_LOGIN=false)")
+		}
+	}
 	rbacService := rbac.NewRBAC(cfg.App.AdminGroup)
 	mailer := mail.NewMailer(&cfg.Mail, cfg.App.Organization, cfg.App.PublicURL)
 	auditLogger := audit.NewLogger(pool, mailer, cfg.App.AuditNotifyEmails)

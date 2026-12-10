@@ -18,6 +18,7 @@ type ConfigResponse struct {
 	Session  SessionConfigResponse  `json:"session"`
 	App      AppConfigResponse      `json:"app"`
 	Mail     MailConfigResponse     `json:"mail"`
+	OIDC     OIDCConfigResponse     `json:"oidc"`
 	// Capabilities is probed from the directory rather than configured, so it
 	// carries plain booleans instead of ConfigValues (there is no env var to
 	// show, and no default to compare against).
@@ -104,6 +105,18 @@ type MailConfigResponse struct {
 	SSL      ConfigValue `json:"ssl"`
 }
 
+type OIDCConfigResponse struct {
+	Enabled       bool        `json:"enabled"`
+	IssuerURL     ConfigValue `json:"issuerUrl"`
+	ClientID      ConfigValue `json:"clientId"`
+	ClientSecret  ConfigValue `json:"clientSecret"`
+	RedirectURL   ConfigValue `json:"redirectUrl"`
+	Scopes        ConfigValue `json:"scopes"`
+	Claim         ConfigValue `json:"claim"`
+	LDAPAttribute ConfigValue `json:"ldapAttribute"`
+	PasswordLogin ConfigValue `json:"passwordLogin"`
+}
+
 type ConfigValue struct {
 	Value  interface{} `json:"value"`
 	Source string      `json:"source"` // "env", "file" (a secret read from <VAR>_FILE) or "default"
@@ -163,6 +176,17 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			Password: getConfigValueMaskedPassword("MAIL_PASSWORD", cfg.Mail.Password),
 			From:     getConfigValue("MAIL_FROM", cfg.Mail.From, "noreply@example.org"),
 			SSL:      getConfigValue("MAIL_SSL", cfg.Mail.SSL, "none"),
+		},
+		OIDC: OIDCConfigResponse{
+			Enabled:       cfg.OIDC.Enabled(),
+			IssuerURL:     getConfigValue("OIDC_ISSUER_URL", cfg.OIDC.IssuerURL, ""),
+			ClientID:      getConfigValue("OIDC_CLIENT_ID", cfg.OIDC.ClientID, ""),
+			ClientSecret:  getConfigValueMaskedPassword("OIDC_CLIENT_SECRET", cfg.OIDC.ClientSecret),
+			RedirectURL:   getConfigValue("OIDC_REDIRECT_URL", cfg.OIDC.RedirectURL, ""),
+			Scopes:        getConfigValue("OIDC_SCOPES", cfg.OIDC.Scopes, nil),
+			Claim:         getConfigValue("OIDC_CLAIM", cfg.OIDC.Claim, "preferred_username"),
+			LDAPAttribute: getConfigValue("OIDC_LDAP_ATTRIBUTE", cfg.OIDC.LDAPAttribute, "uid"),
+			PasswordLogin: getConfigValue("OIDC_PASSWORD_LOGIN", cfg.OIDC.PasswordLogin, true),
 		},
 	}
 

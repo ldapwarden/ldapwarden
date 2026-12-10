@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Building, Clock, Database, Key, Loader2, Mail, Send, Server } from 'lucide-react'
+import { Building, Clock, Database, Key, KeyRound, Loader2, Mail, Send, Server } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -299,6 +299,54 @@ function ConfigurationPage() {
               />
               <MailTestButton />
             </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5" />
+                Single sign-on
+              </CardTitle>
+              <CardDescription>
+                {config!.oidc.enabled
+                  ? 'OpenID Connect provider. It says who signs in; the directory still decides whether they may, and with which role.'
+                  : 'Off. Set OIDC_ISSUER_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET to sign in through an OpenID Connect provider.'}
+              </CardDescription>
+            </CardHeader>
+            {config!.oidc.enabled && (
+              <CardContent className="space-y-4">
+                <ConfigField
+                  label="Issuer"
+                  config={config!.oidc.issuerUrl}
+                  description="Discovery document at /.well-known/openid-configuration"
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <ConfigField label="Client ID" config={config!.oidc.clientId} description="Registered at the provider" />
+                  <ConfigField label="Client secret" config={config!.oidc.clientSecret} description="Masked" />
+                </div>
+                <ConfigField
+                  label="Redirect URL"
+                  config={config!.oidc.redirectUrl}
+                  description="The callback to register at the provider"
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <ConfigField label="Claim" config={config!.oidc.claim} description="Claim holding the login" />
+                  <ConfigField
+                    label="LDAP attribute"
+                    config={config!.oidc.ldapAttribute}
+                    description="Must equal the claim on exactly one user"
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <ConfigField label="Scopes" config={config!.oidc.scopes} description="Requested from the provider" />
+                  <ConfigField
+                    label="Password sign-in"
+                    config={config!.oidc.passwordLogin}
+                    description="Whether the password form stays alongside"
+                  />
+                </div>
+              </CardContent>
+            )}
           </Card>
         </div>
       )}

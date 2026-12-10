@@ -220,6 +220,53 @@ file on a plaintext connection, `ssl` on an `ldap://` URL — stops the server.
 | `SESSION_SECRET` | Secret key for session encryption | (change in production!) |
 | `SESSION_TTL` | Session time-to-live | `24h` |
 
+### Single sign-on (OIDC)
+
+Optional. With `OIDC_ISSUER_URL` set, the login page offers a button that signs in
+through an OpenID Connect provider (Keycloak, Authentik, Google, Entra ID, …),
+using the authorization code flow with PKCE.
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `OIDC_ISSUER_URL` | The provider's issuer; its `/.well-known/openid-configuration` must answer. Turns the feature on. | (empty: off) |
+| `OIDC_CLIENT_ID` | Client registered for LDAP Warden at the provider | (required) |
+| `OIDC_CLIENT_SECRET` | Its secret; `OIDC_CLIENT_SECRET_FILE` works too. Leave empty only for a public client. | (empty) |
+| `OIDC_REDIRECT_URL` | Callback to register at the provider. Must end in `/api/auth/oidc/callback`. | `LDAPWARDEN_PUBLIC_URL` + `/api/auth/oidc/callback` |
+| `OIDC_SCOPES` | Comma-separated scopes; must include `openid` | `openid,profile,email` |
+| `OIDC_CLAIM` | Claim holding the login, read from the ID token, then from userinfo | `preferred_username` |
+| `OIDC_LDAP_ATTRIBUTE` | Attribute that claim must equal on exactly one entry of the people base: `uid` or `mail` | `uid` |
+| `OIDC_BUTTON_LABEL` | Text of the sign-in button | `Sign in with SSO` |
+| `OIDC_PASSWORD_LOGIN` | Keep the username/password form alongside the button | `true` |
+
+**The provider says who you are; the directory decides the rest.** The identity
+is matched to one entry of the people base, and someone the directory does not
+hold is refused — no account is created on the fly. The role still comes from
+`LDAPWARDEN_ADMIN_GROUP`, never from a claim of the provider.
+
+**A lock in the directory still holds.** A password sign-in is refused by
+ppolicy at bind time; a sign-in through the provider does not bind, so LDAP
+Warden refuses a locked account (including a lock whose state is `unknown`) or
+an expired one (`pwdEndTime`) itself.
+
+**Matching by email needs a verified email.** With `OIDC_CLAIM=email` or
+`OIDC_LDAP_ATTRIBUTE=mail`, the provider must send `email_verified: true`:
+otherwise the address is whatever the user typed at the provider.
+
+Every attempt is in the audit log (`login` or `login.failed`, with `method:
+oidc`, the provider's `subject` and, on failure, the `reason`). The admin
+*Sessions* page shows how each session was opened. `check-config -connect`
+reads the discovery document. Signing out ends the LDAP Warden session only, not
+the one at the provider.
+
+With `OIDC_PASSWORD_LOGIN=false` the provider is the only way in: when it is
+down, nobody can sign in, admins included. A user who signs in only through the
+provider and has no password in the directory cannot use *Change password*,
+which checks the current one.
+
+For local development against `pnpm dev`, register
+`http://localhost:5173/api/auth/oidc/callback` and set `OIDC_REDIRECT_URL` to
+it: the browser has to come back through the Vite proxy.
+
 ### Application
 
 | Variable | Description | Default |
@@ -494,7 +541,8 @@ set `LDAPWARDEN_DEV_MODE=1` in a real deployment.**
 Errors are aggregated so a misconfigured deployment surfaces every
 issue in a single startup failure.
 
-`SESSION_SECRET`, `LDAP_BIND_PASS`, `DATABASE_URL` and `MAIL_PASSWORD` can also
+`SESSION_SECRET`, `LDAP_BIND_PASS`, `DATABASE_URL`, `MAIL_PASSWORD` and
+`OIDC_CLIENT_SECRET` can also
 be read from a file: set `LDAP_BIND_PASS_FILE=/run/secrets/ldap_bind_pass` instead
 of the variable itself, the convention Docker and Kubernetes secrets are mounted
 for. Trailing newlines are stripped. Setting both, or pointing at a file that is
@@ -686,9 +734,12 @@ ldapwarden/
 - [ ] Multi-tenant / multiple LDAP backends
 - [ ] Self-service password reset
 - [ ] TOTP/2FA support
-- [ ] SAML/OIDC integration
+- [x] OIDC single sign-on
+- [ ] SAML integration
 - [ ] Bulk user import/export (CSV, LDIF)
 - [ ] Custom attribute support
+- [ ] Optional `posixAccount` on users: accounts that only need a login and a
+      password to bind to the directory, with no uidNumber, shell or home
 - [ ] i18n / internationalization
 
 ## Contributing
