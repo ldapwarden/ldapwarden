@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Callout } from '@/components/ui/callout'
 
 export const Route = createFileRoute('/login')({
@@ -162,9 +162,10 @@ function LoginPage() {
           as white as the card. */}
       <Card className="light relative z-10 w-full max-w-md mx-4 bg-card/95 text-card-foreground backdrop-blur-xs shadow-2xl">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <img src="/ldapwarden-logo.svg" alt="LDAP Warden" className="h-24 w-auto" />
+          <div className="flex justify-center mb-2">
+            <img src="/ldapwarden-logo.svg" alt="" className="h-20 w-auto" />
           </div>
+          <CardTitle className="text-2xl">LDAP Warden</CardTitle>
           <CardDescription>
             {passwordAllowed ? 'Sign in with your LDAP credentials' : 'Sign in through your identity provider'}
           </CardDescription>
