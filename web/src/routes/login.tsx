@@ -11,13 +11,20 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Callout } from '@/components/ui/callout'
+import { Skeleton } from '@/components/ui/skeleton'
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string; reason?: 'expired'; sso_error?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { redirect?: string; reason?: 'expired'; sso_error?: string; local?: true } => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
     reason: search.reason === 'expired' ? 'expired' : undefined,
     // Set by the server when single sign-on fails; see lib/sso.ts.
     sso_error: typeof search.sso_error === 'string' ? search.sso_error : undefined,
+    // When single sign-on is offered, the password form stays folded until
+    // asked for. In the URL so /login?local=true can be bookmarked as the way
+    // in for when the identity provider is down.
+    local: search.local === true || search.local === 'true' ? true : undefined,
   }),
   component: LoginPage,
 })
@@ -34,10 +41,10 @@ function safeRedirect(target: string | undefined): string {
 function LoginPage() {
   const { login, isAuthenticated } = useAuth()
   const router = useRouter()
-  const { redirect, reason, sso_error: ssoError } = Route.useSearch()
+  const { redirect, reason, sso_error: ssoError, local } = Route.useSearch()
   // Which ways in this deployment offers. Until it answers — or if it cannot —
   // the password form shows, as it always has.
-  const { data: methods } = useQuery({
+  const { data: methods, isPending: methodsPending } = useQuery({
     queryKey: ['auth-methods'],
     queryFn: ({ signal }) => api.auth.methods(signal),
     staleTime: Infinity,
@@ -45,6 +52,9 @@ function LoginPage() {
   })
   const passwordAllowed = methods?.password ?? true
   const sso = methods?.oidc
+  // With single sign-on on offer it is the way in, and a directory password the
+  // exception: the form unfolds on request.
+  const showPasswordForm = passwordAllowed && (!sso || local === true)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -58,6 +68,10 @@ function LoginPage() {
 
   if (isAuthenticated) {
     return null
+  }
+
+  const unfoldPasswordForm = () => {
+    router.navigate({ to: '/login', search: (prev) => ({ ...prev, local: true }), replace: true })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -167,7 +181,7 @@ function LoginPage() {
           </div>
           <CardTitle className="text-2xl">LDAP Warden</CardTitle>
           <CardDescription>
-            {passwordAllowed ? 'Sign in with your LDAP credentials' : 'Sign in through your identity provider'}
+            {sso || !passwordAllowed ? 'Sign in through your identity provider' : 'Sign in with your LDAP credentials'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -185,23 +199,44 @@ function LoginPage() {
                 Your session expired. Sign in to continue{redirect ? ' where you left off' : ''}.
               </Callout>
             ) : null}
-            {sso && (
-              <Button asChild variant={passwordAllowed ? 'outline' : 'default'} className="w-full">
-                <a href={ssoLoginHref(safeRedirect(redirect))}>
-                  <KeyRound className="h-4 w-4 mr-2" aria-hidden="true" />
-                  {sso.label}
-                </a>
-              </Button>
+            {methodsPending ? (
+              // Without this, a deployment with single sign-on would flash the
+              // password form for as long as the request takes.
+              <Skeleton className="h-10 w-full" />
+            ) : (
+              <>
+                {sso && (
+                  <Button asChild size="lg" variant="default" className="w-full">
+                    <a href={ssoLoginHref(safeRedirect(redirect))}>
+                      <KeyRound className="h-4 w-4 mr-2" aria-hidden="true" />
+                      {sso.label}
+                    </a>
+                  </Button>
+                )}
+                {sso && passwordAllowed && !showPasswordForm && (
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={unfoldPasswordForm}
+                      aria-expanded={false}
+                      aria-controls="password-sign-in"
+                      className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring rounded-xs"
+                    >
+                      Sign in with a local account
+                    </button>
+                  </div>
+                )}
+                {sso && showPasswordForm && (
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground" role="separator">
+                    <div className="h-px flex-1 bg-border" />
+                    or with a local account
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                )}
+              </>
             )}
-            {sso && passwordAllowed && (
-              <div className="flex items-center gap-3 text-xs text-muted-foreground" role="separator">
-                <div className="h-px flex-1 bg-border" />
-                or with your password
-                <div className="h-px flex-1 bg-border" />
-              </div>
-            )}
-            {passwordAllowed && (
-              <form onSubmit={handleSubmit} className="space-y-4">
+            {!methodsPending && showPasswordForm && (
+              <form id="password-sign-in" onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="username">Username or email</Label>
                   <Input
@@ -226,7 +261,7 @@ function LoginPage() {
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" variant={sso ? 'outline' : 'default'} className="w-full" disabled={isLoading}>
                   {isLoading ? 'Signing in...' : 'Sign In'}
                 </Button>
               </form>

@@ -237,7 +237,7 @@ using the authorization code flow with PKCE.
 | `OIDC_CLAIM` | Claim holding the login, read from the ID token, then from userinfo | `preferred_username` |
 | `OIDC_LDAP_ATTRIBUTE` | Attribute that claim must equal on exactly one entry of the people base: `uid` or `mail` | `uid` |
 | `OIDC_BUTTON_LABEL` | Text of the sign-in button | `Sign in with SSO` |
-| `OIDC_PASSWORD_LOGIN` | Keep the username/password form alongside the button | `true` |
+| `OIDC_PASSWORD_LOGIN` | Keep the username/password form, folded under the button | `true` |
 
 **The provider says who you are; the directory decides the rest.** The identity
 is matched to one entry of the people base, and someone the directory does not
@@ -258,6 +258,11 @@ oidc`, the provider's `subject` and, on failure, the `reason`). The admin
 *Sessions* page shows how each session was opened. `check-config -connect`
 reads the discovery document. Signing out ends the LDAP Warden session only, not
 the one at the provider.
+
+With single sign-on configured, the provider's button is the sign-in page's main
+action and the password form stays folded behind *Sign in with a local account*;
+`/login?local=true` opens it directly, a link worth keeping for when the provider
+is down.
 
 With `OIDC_PASSWORD_LOGIN=false` the provider is the only way in: when it is
 down, nobody can sign in, admins included. A user who signs in only through the
