@@ -328,9 +328,15 @@ MVP implemented with:
   redirects, filters kept). The theme is chosen in the account menu (`ThemeSwitch`).
 - A detail form ends in `<FormActions>`: Save is disabled until the form is dirty
   (the value `useSyncedForm` already returns for the unsaved-changes guard), and
-  Discard puts the stored values back. An action that cannot be walked back —
+  Discard puts the stored values back. It renders its own row, sticky while dirty,
+  and must be the last child of the form's container. An action that cannot be walked back —
   deleting a user or a policy, renaming — asks for the name typed, via
   `ConfirmDialog`'s `confirmText`; its error shows in the dialog, not a toast too.
+- **Deleting lives in the detail page's Danger Zone** (`<DangerZone>`) and in the
+  list's row selection, never as a button on each row.
+- **Durations and dates are entered as people say them**: `<DurationInput>` for the
+  seconds of a policy, `<GeneralizedTimeInput>` for an LDAP time. Both keep a
+  stored value they cannot represent exactly instead of rounding it.
 - Mutation outcomes are reported by a **toast**. Inline `Callout`s are for
   page-level load failures, field validation and persistent notices — not for
   confirming a save.
