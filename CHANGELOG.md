@@ -7,6 +7,52 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
+## Unreleased
+
+### Added
+
+- **The policy self-test tells an ignored lock from a missing policy.** With
+  `pwdLockout` off, slapd ignores every lock, one set by an administrator included,
+  while still enforcing expiry. That was reported as *no password policy applies*,
+  pointing at an `olcPPolicyDefault` that was fine. It is now `lock-ignored`, a new
+  value of `policyEnforcement` and of the self-test's `result`, explained on the
+  admin card, the dashboard and the user page.
+
+- **Hide sign-ins in the audit log.** Successful sign-ins and sign-outs can be left
+  out; failed ones always show. `excludeActions` does it on `GET /api/audit-logs`
+  and its CSV export. The filters also list service accounts, hosts and the expiry
+  emails, which were recorded but could not be selected.
+
+### Changed
+
+- **Password policies are entered in days, hours or minutes** rather than seconds,
+  and the quality check is chosen by name. A stored duration is never rounded.
+- **A sudo rule's validity is picked as a date and time**, in local time, instead of
+  typed as `YYYYMMDDHHmmssZ`.
+- **The navbar keeps the names of the main sections.** Past five sections it showed
+  icons only; the others are now in a *More* menu.
+- **The user creation form is grouped** into identity, access and a folded Unix
+  account that sums up its defaults. The UID number is left empty to have the next
+  free one allocated.
+- **Save stays in reach**: once a detail form has changes, its Save row sticks to the
+  bottom of the window.
+- **Sudo roles and password policies are deleted from their page's Danger Zone** or by
+  selecting rows, no longer by a red bin on every row of the list.
+- The user page's header shows the full account status, expiry included; the audit
+  log names entries instead of spelling out their DN; the lists and the admin menu
+  fit a phone.
+
+### Fixed
+
+- **A password policy holding explicit zeros could not be saved.** With, say,
+  `pwdInHistory: 0` stored, raising it was refused as violating a constraint, and
+  nothing in the form was saved.
+- **An entry whose name goes beyond Latin-1 broke the pages linking to it**:
+  `cn=Łukasz` took down the whole groups list. A malformed link now says that the
+  entry does not exist instead of crashing.
+- The dashboard no longer says that nothing needs attention above a warning.
+- Search boxes, add buttons and a few fields had no name for a screen reader.
+
 ## 2026.12.10.214840 — 2026-12-10
 
 ### Added
