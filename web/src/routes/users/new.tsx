@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router'
 import { encodeDN } from '@/lib/utils'
 import { BackToList } from '@/components/back-to-list'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +17,8 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { Select } from '@/components/ui/select'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { PickerOverflow } from '@/components/ui/picker-overflow'
+import { recallListSearch } from '@/lib/list-memory'
+import { Disclosure } from '@/components/ui/disclosure'
 import { useCreationFormDirty } from '@/lib/form-sync'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
@@ -30,7 +32,7 @@ import {
   sambaSIDPreview,
 } from '@/lib/user-classes'
 import { usePickerSearch } from '@/lib/use-picker-search'
-import { Save, Wand2, Users, X, CalendarClock, Layers } from 'lucide-react'
+import { Save, Users, X, CalendarClock, Layers } from 'lucide-react'
 import { useState, useMemo } from 'react'
 
 // The primary-group dropdown is not searched, so it takes a generous bound —
@@ -214,41 +216,40 @@ function NewUserPage() {
     createMutation.isPending || createMutation.isSuccess,
   )
 
+  // What the folded Unix section will write, so leaving it folded is a choice.
+  const unixSummary = [
+    formData.uidNumber ? `UID ${formData.uidNumber}` : `Next free UID${nextIds ? ` (${nextIds.nextUid})` : ''}`,
+    primaryGroup ? `group ${primaryGroup}` : `new group ${formData.uid || 'named after the user'}`,
+    formData.homeDirectory || `/home/${formData.uid || 'username'}`,
+    formData.loginShell || 'no login shell',
+    ...classes.map((name) => USER_CLASS_INFO[name]?.label ?? name),
+  ].join(' · ')
+
   if (!hasPermission('users:write')) {
     return null
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <UnsavedChangesGuard when={isDirty} />
       <div className="flex items-center gap-4">
         <BackToList to="/users" label="Back to users" />
         <h1 className="text-2xl font-bold">Create New User</h1>
       </div>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="space-y-4">
         <Card>
           <CardHeader>
-            <CardTitle>User Information</CardTitle>
+            <CardTitle>Identity</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="uid">Username (UID) *</Label>
-              <Input
-                id="uid"
-                value={formData.uid}
-                onChange={(e) => setFormData({ ...formData, uid: e.target.value })}
-                required
-                autoFocus
-              />
-            </div>
-
             <FieldRow>
               <div className="space-y-2">
                 <Label htmlFor="givenName">First Name *</Label>
                 <Input
                   id="givenName"
                   value={formData.givenName}
+                  autoFocus
                   onChange={(e) => setFormData({ ...formData, givenName: e.target.value })}
                   required
                 />
@@ -263,87 +264,16 @@ function NewUserPage() {
                 />
               </div>
             </FieldRow>
-
             <FieldRow>
               <div className="space-y-2">
-                <Label htmlFor="cn">Common Name (CN)</Label>
+                <Label htmlFor="uid">Username (UID) *</Label>
                 <Input
-                  id="cn"
-                  value={formData.cn}
-                  onChange={(e) => setFormData({ ...formData, cn: e.target.value })}
-                  placeholder="Auto-generated if empty"
+                  id="uid"
+                  value={formData.uid}
+                  onChange={(e) => setFormData({ ...formData, uid: e.target.value })}
+                  required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="displayName">Display Name</Label>
-                <Input
-                  id="displayName"
-                  value={formData.displayName}
-                  onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                  placeholder="Auto-generated if empty"
-                />
-              </div>
-            </FieldRow>
-
-            <FieldRow>
-              <div className="space-y-2">
-                <Label htmlFor="uidNumber">UID Number *</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="uidNumber"
-                    type="number"
-                    value={formData.uidNumber || nextIds?.nextUid?.toString() || ''}
-                    onChange={(e) => setFormData({ ...formData, uidNumber: e.target.value })}
-                    required
-                    min={nextIds?.minUid}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="Use the next free UID"
-                    title="Use the next free UID"
-                    // Back to automatic, rather than copying nextUid into the field:
-                    // a copied number is the stale one the server would then have
-                    // to refuse if someone took it in the meantime.
-                    onClick={() => setFormData({ ...formData, uidNumber: '' })}
-                    disabled={formData.uidNumber === ''}
-                  >
-                    <Wand2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                {nextIds && (
-                  <p className="text-xs text-muted-foreground">
-                    Min: {nextIds.minUid}. Leave it as it is and the next free number is picked
-                    when the account is created, so two people creating accounts at once cannot
-                    both get {nextIds.nextUid}.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="primaryGroup" className="flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  Primary Group
-                </Label>
-                <Select
-                  id="primaryGroup"
-                  value={primaryGroup}
-                  onChange={(e) => setPrimaryGroup(e.target.value)}
-                  options={primaryGroupOptions}
-                />
-                <p className="text-xs text-muted-foreground">
-                  If left empty, a new group will be created with the user's UID as name.
-                </p>
-                {groupsNotListed > 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    {groupsNotListed} further {groupsNotListed === 1 ? 'group is' : 'groups are'} not
-                    listed here — search for them under Additional Groups instead.
-                  </p>
-                )}
-              </div>
-            </FieldRow>
-
-            <FieldRow>
               <div className="space-y-2">
                 <Label htmlFor="mail">Email</Label>
                 <Input
@@ -353,186 +283,96 @@ function NewUserPage() {
                   onChange={(e) => setFormData({ ...formData, mail: e.target.value })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="telephoneNumber">Phone</Label>
-                <Input
-                  id="telephoneNumber"
-                  value={formData.telephoneNumber}
-                  onChange={(e) => setFormData({ ...formData, telephoneNumber: e.target.value })}
-                />
-              </div>
             </FieldRow>
+            <div className="border-t pt-4">
+              <Disclosure
+                title={<span className="text-sm font-medium">Contact and job details</span>}
+                summary="Phone, title, department, organization, employee type, description, display name"
+              >
+                <FieldRow>
+                  <div className="space-y-2">
+                    <Label htmlFor="telephoneNumber">Phone</Label>
+                    <Input
+                      id="telephoneNumber"
+                      value={formData.telephoneNumber}
+                      onChange={(e) => setFormData({ ...formData, telephoneNumber: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="title">Title</Label>
+                    <Input
+                      id="title"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    />
+                  </div>
+                </FieldRow>
+                <FieldRow>
+                  <div className="space-y-2">
+                    <Label htmlFor="departmentNumber">Department</Label>
+                    <Input
+                      id="departmentNumber"
+                      value={formData.departmentNumber}
+                      onChange={(e) => setFormData({ ...formData, departmentNumber: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="o">Organization</Label>
+                    <Input
+                      id="o"
+                      value={formData.o}
+                      onChange={(e) => setFormData({ ...formData, o: e.target.value })}
+                    />
+                  </div>
+                </FieldRow>
+                <FieldRow>
+                  <div className="space-y-2">
+                    <Label htmlFor="employeeType">Employee Type</Label>
+                    <Input
+                      id="employeeType"
+                      value={formData.employeeType}
+                      onChange={(e) => setFormData({ ...formData, employeeType: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="description">Description</Label>
+                    <Input
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    />
+                  </div>
+                </FieldRow>
+                <FieldRow>
+                  <div className="space-y-2">
+                    <Label htmlFor="cn">Common Name (CN)</Label>
+                    <Input
+                      id="cn"
+                      value={formData.cn}
+                      onChange={(e) => setFormData({ ...formData, cn: e.target.value })}
+                      placeholder="Auto-generated if empty"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="displayName">Display Name</Label>
+                    <Input
+                      id="displayName"
+                      value={formData.displayName}
+                      onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                      placeholder="Auto-generated if empty"
+                    />
+                  </div>
+                </FieldRow>
+              </Disclosure>
+            </div>
+          </CardContent>
+        </Card>
 
-            <FieldRow cols={4}>
-              <div className="space-y-2">
-                <Label htmlFor="title">Title</Label>
-                <Input
-                  id="title"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="departmentNumber">Department</Label>
-                <Input
-                  id="departmentNumber"
-                  value={formData.departmentNumber}
-                  onChange={(e) => setFormData({ ...formData, departmentNumber: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="o">Organization</Label>
-                <Input
-                  id="o"
-                  value={formData.o}
-                  onChange={(e) => setFormData({ ...formData, o: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="employeeType">Employee Type</Label>
-                <Input
-                  id="employeeType"
-                  value={formData.employeeType}
-                  onChange={(e) => setFormData({ ...formData, employeeType: e.target.value })}
-                />
-              </div>
-            </FieldRow>
-
-            <FieldRow>
-              <div className="space-y-2">
-                <Label htmlFor="homeDirectory">Home Directory</Label>
-                <Input
-                  id="homeDirectory"
-                  value={formData.homeDirectory}
-                  onChange={(e) => setFormData({ ...formData, homeDirectory: e.target.value })}
-                  placeholder={`/home/${formData.uid || 'username'}`}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="loginShell">Login Shell</Label>
-                <Input
-                  id="loginShell"
-                  value={formData.loginShell}
-                  onChange={(e) => setFormData({ ...formData, loginShell: e.target.value })}
-                />
-              </div>
-            </FieldRow>
-
-            {creationOptions && creationOptions.classes.length > 0 && (
-              <fieldset className="space-y-3 rounded-md border p-4">
-                <legend className="flex items-center gap-2 px-1 text-sm font-medium">
-                  <Layers className="h-4 w-4" aria-hidden="true" />
-                  Account capabilities
-                </legend>
-                <p className="text-xs text-muted-foreground">
-                  Every account is an inetOrgPerson and a posixAccount. These are added on top; any
-                  of them can also be added later from the user&apos;s page.
-                </p>
-                {creationOptions.classes.map((option) => {
-                  const info = USER_CLASS_INFO[option.name]
-                  const id = `class-${option.name}`
-                  return (
-                    <div key={option.name} className="space-y-2">
-                      <div className="flex items-start gap-3">
-                        <Checkbox
-                          id={id}
-                          className="mt-0.5"
-                          checked={classes.includes(option.name)}
-                          disabled={!option.available}
-                          onCheckedChange={(on) => toggleClass(option.name, on)}
-                          aria-describedby={`${id}-description`}
-                        />
-                        <div className="space-y-0.5">
-                          <Label htmlFor={id} className={option.available ? undefined : 'text-muted-foreground'}>
-                            {info?.label ?? option.name}
-                          </Label>
-                          <p id={`${id}-description`} className="text-xs text-muted-foreground">
-                            {option.available
-                              ? info?.description ?? option.name
-                              : classUnavailableReason(option.name, option.reason)}
-                          </p>
-                        </div>
-                      </div>
-
-                      {option.name === 'ldapPublicKey' && withSSH && (
-                        <div className="ml-7 space-y-2">
-                          <Label htmlFor="sshPublicKeys">SSH public keys *</Label>
-                          <Textarea
-                            id="sshPublicKeys"
-                            value={sshKeys}
-                            onChange={(e) => setSSHKeys(e.target.value)}
-                            placeholder="ssh-ed25519 AAAA… user@host"
-                            className="font-mono text-xs"
-                            rows={3}
-                            required
-                          />
-                          <p className="text-xs text-muted-foreground">One key per line.</p>
-                        </div>
-                      )}
-
-                      {option.name === 'sambaSamAccount' && withSamba && creationOptions.sambaDomain && (
-                        <div className="ml-7 space-y-3">
-                          <div className="space-y-1">
-                            <Label>SID</Label>
-                            <p className="font-mono text-xs">
-                              {sambaSIDPreview(
-                                creationOptions.sambaDomain,
-                                formData.uidNumber ? parseInt(formData.uidNumber) : undefined,
-                              )}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Derived when the account is created, from the domain
-                              {creationOptions.sambaDomain.name ? ` ${creationOptions.sambaDomain.name}` : ''}
-                              {creationOptions.sambaDomain.source === 'config' ? ' (LDAP_SAMBA_DOMAIN_SID)' : ''}
-                              {' '}and the UID number.
-                            </p>
-                          </div>
-                          <FieldRow>
-                            <div className="space-y-2">
-                              <Label htmlFor="sambaHomeDrive">Home drive</Label>
-                              <Input
-                                id="sambaHomeDrive"
-                                value={samba.sambaHomeDrive}
-                                onChange={(e) => setSamba({ ...samba, sambaHomeDrive: e.target.value })}
-                                placeholder="H:"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="sambaHomePath">Home path</Label>
-                              <Input
-                                id="sambaHomePath"
-                                value={samba.sambaHomePath}
-                                onChange={(e) => setSamba({ ...samba, sambaHomePath: e.target.value })}
-                                placeholder={`\\\\server\\${formData.uid || 'username'}`}
-                              />
-                            </div>
-                          </FieldRow>
-                          <FieldRow>
-                            <div className="space-y-2">
-                              <Label htmlFor="sambaLogonScript">Logon script</Label>
-                              <Input
-                                id="sambaLogonScript"
-                                value={samba.sambaLogonScript}
-                                onChange={(e) => setSamba({ ...samba, sambaLogonScript: e.target.value })}
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="sambaProfilePath">Profile path</Label>
-                              <Input
-                                id="sambaProfilePath"
-                                value={samba.sambaProfilePath}
-                                onChange={(e) => setSamba({ ...samba, sambaProfilePath: e.target.value })}
-                              />
-                            </div>
-                          </FieldRow>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </fieldset>
-            )}
-
+        <Card>
+          <CardHeader>
+            <CardTitle>Access</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="password">Initial password</Label>
               <PasswordInput
@@ -551,36 +391,8 @@ function NewUserPage() {
                 </p>
               )}
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Input
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              />
-            </div>
-
-            {canExpire && (
-              <div className="space-y-2">
-                <Label htmlFor="expirationDate" className="flex items-center gap-2">
-                  <CalendarClock className="h-4 w-4" />
-                  Account Expiration Date
-                </Label>
-                <DatePicker
-                  id="expirationDate"
-                  value={formData.expirationDate}
-                  onChange={(value) => setFormData({ ...formData, expirationDate: value })}
-                  min={new Date().toISOString().split('T')[0]} // Minimum is today
-                />
-                <p className="text-xs text-muted-foreground">
-                  Optional. The directory refuses this account from that date on.
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2">
+              <Label htmlFor="groups" className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 Group Memberships
               </Label>
@@ -608,6 +420,7 @@ function NewUserPage() {
               )}
               <div className="relative">
                 <Input
+                  id="groups"
                   placeholder="Search groups to add..."
                   value={groupPicker.input}
                   onChange={(e) => groupPicker.setInput(e.target.value)}
@@ -644,15 +457,224 @@ function NewUserPage() {
                 Additional groups the user will be added to after creation.
               </p>
             </div>
-
-            <div className="flex justify-end pt-4">
-              <Button type="submit" disabled={createMutation.isPending}>
-                <Save className="h-4 w-4 mr-1" />
-                {createMutation.isPending ? 'Creating...' : 'Create User'}
-              </Button>
-            </div>
+            {canExpire && (
+              <div className="space-y-2">
+                <Label htmlFor="expirationDate" className="flex items-center gap-2">
+                  <CalendarClock className="h-4 w-4" />
+                  Account Expiration Date
+                </Label>
+                <DatePicker
+                  id="expirationDate"
+                  value={formData.expirationDate}
+                  onChange={(value) => setFormData({ ...formData, expirationDate: value })}
+                  min={new Date().toISOString().split('T')[0]} // Minimum is today
+                />
+                <p className="text-xs text-muted-foreground">
+                  Optional. The directory refuses this account from that date on.
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
+
+        {/* Folded: every field here has a default, and the summary says which. */}
+        <Card>
+          <CardContent className="pt-6">
+            <Disclosure
+              title={<span className="font-semibold leading-none tracking-tight">Unix account</span>}
+              summary={unixSummary}
+            >
+              <FieldRow>
+                <div className="space-y-2">
+                  <Label htmlFor="uidNumber">UID Number</Label>
+                  <Input
+                    id="uidNumber"
+                    type="number"
+                    value={formData.uidNumber}
+                    onChange={(e) => setFormData({ ...formData, uidNumber: e.target.value })}
+                    placeholder={nextIds?.nextUid?.toString()}
+                    min={nextIds?.minUid}
+                  />
+                  {/* A placeholder, not a value: the number read when the page loaded may be
+                      taken by the time the account is written. */}
+                  <p className="text-xs text-muted-foreground">
+                    Left empty, the next free number is picked when the account is created.
+                    {nextIds && ` Minimum ${nextIds.minUid}.`}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="primaryGroup" className="flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Primary Group
+                  </Label>
+                  <Select
+                    id="primaryGroup"
+                    value={primaryGroup}
+                    onChange={(e) => setPrimaryGroup(e.target.value)}
+                    options={primaryGroupOptions}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    If left empty, a new group will be created with the user's UID as name.
+                  </p>
+                  {groupsNotListed > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {groupsNotListed} further {groupsNotListed === 1 ? 'group is' : 'groups are'} not
+                      listed here — search for them under Group Memberships instead.
+                    </p>
+                  )}
+                </div>
+              </FieldRow>
+              <FieldRow>
+                <div className="space-y-2">
+                  <Label htmlFor="homeDirectory">Home Directory</Label>
+                  <Input
+                    id="homeDirectory"
+                    value={formData.homeDirectory}
+                    onChange={(e) => setFormData({ ...formData, homeDirectory: e.target.value })}
+                    placeholder={`/home/${formData.uid || 'username'}`}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="loginShell">Login Shell</Label>
+                  <Input
+                    id="loginShell"
+                    value={formData.loginShell}
+                    onChange={(e) => setFormData({ ...formData, loginShell: e.target.value })}
+                  />
+                </div>
+              </FieldRow>
+              {creationOptions && creationOptions.classes.length > 0 && (
+                <fieldset className="space-y-3 rounded-md border p-4">
+                  <legend className="flex items-center gap-2 px-1 text-sm font-medium">
+                    <Layers className="h-4 w-4" aria-hidden="true" />
+                    Account capabilities
+                  </legend>
+                  <p className="text-xs text-muted-foreground">
+                    Every account is an inetOrgPerson and a posixAccount. These are added on top; any
+                    of them can also be added later from the user&apos;s page.
+                  </p>
+                  {creationOptions.classes.map((option) => {
+                    const info = USER_CLASS_INFO[option.name]
+                    const id = `class-${option.name}`
+                    return (
+                      <div key={option.name} className="space-y-2">
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            id={id}
+                            className="mt-0.5"
+                            checked={classes.includes(option.name)}
+                            disabled={!option.available}
+                            onCheckedChange={(on) => toggleClass(option.name, on)}
+                            aria-describedby={`${id}-description`}
+                          />
+                          <div className="space-y-0.5">
+                            <Label htmlFor={id} className={option.available ? undefined : 'text-muted-foreground'}>
+                              {info?.label ?? option.name}
+                            </Label>
+                            <p id={`${id}-description`} className="text-xs text-muted-foreground">
+                              {option.available
+                                ? info?.description ?? option.name
+                                : classUnavailableReason(option.name, option.reason)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {option.name === 'ldapPublicKey' && withSSH && (
+                          <div className="ml-7 space-y-2">
+                            <Label htmlFor="sshPublicKeys">SSH public keys *</Label>
+                            <Textarea
+                              id="sshPublicKeys"
+                              value={sshKeys}
+                              onChange={(e) => setSSHKeys(e.target.value)}
+                              placeholder="ssh-ed25519 AAAA… user@host"
+                              className="font-mono text-xs"
+                              rows={3}
+                              required
+                            />
+                            <p className="text-xs text-muted-foreground">One key per line.</p>
+                          </div>
+                        )}
+
+                        {option.name === 'sambaSamAccount' && withSamba && creationOptions.sambaDomain && (
+                          <div className="ml-7 space-y-3">
+                            <div className="space-y-1">
+                              <Label>SID</Label>
+                              <p className="font-mono text-xs">
+                                {sambaSIDPreview(
+                                  creationOptions.sambaDomain,
+                                  formData.uidNumber ? parseInt(formData.uidNumber) : undefined,
+                                )}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Derived when the account is created, from the domain
+                                {creationOptions.sambaDomain.name ? ` ${creationOptions.sambaDomain.name}` : ''}
+                                {creationOptions.sambaDomain.source === 'config' ? ' (LDAP_SAMBA_DOMAIN_SID)' : ''}
+                                {' '}and the UID number.
+                              </p>
+                            </div>
+                            <FieldRow>
+                              <div className="space-y-2">
+                                <Label htmlFor="sambaHomeDrive">Home drive</Label>
+                                <Input
+                                  id="sambaHomeDrive"
+                                  value={samba.sambaHomeDrive}
+                                  onChange={(e) => setSamba({ ...samba, sambaHomeDrive: e.target.value })}
+                                  placeholder="H:"
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="sambaHomePath">Home path</Label>
+                                <Input
+                                  id="sambaHomePath"
+                                  value={samba.sambaHomePath}
+                                  onChange={(e) => setSamba({ ...samba, sambaHomePath: e.target.value })}
+                                  placeholder={`\\\\server\\${formData.uid || 'username'}`}
+                                />
+                              </div>
+                            </FieldRow>
+                            <FieldRow>
+                              <div className="space-y-2">
+                                <Label htmlFor="sambaLogonScript">Logon script</Label>
+                                <Input
+                                  id="sambaLogonScript"
+                                  value={samba.sambaLogonScript}
+                                  onChange={(e) => setSamba({ ...samba, sambaLogonScript: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label htmlFor="sambaProfilePath">Profile path</Label>
+                                <Input
+                                  id="sambaProfilePath"
+                                  value={samba.sambaProfilePath}
+                                  onChange={(e) => setSamba({ ...samba, sambaProfilePath: e.target.value })}
+                                />
+                              </div>
+                            </FieldRow>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </fieldset>
+              )}
+            </Disclosure>
+          </CardContent>
+        </Card>
+
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-background p-3 shadow-lg">
+          {formData.uid && (
+            <span className="mr-auto hidden text-sm text-muted-foreground sm:inline">Creates {formData.uid}</span>
+          )}
+          <Button asChild variant="outline">
+            <Link to="/users" search={recallListSearch('/users') as never}>
+              Cancel
+            </Link>
+          </Button>
+          <Button type="submit" disabled={createMutation.isPending}>
+            <Save className="h-4 w-4 mr-1" />
+            {createMutation.isPending ? 'Creating...' : 'Create User'}
+          </Button>
+        </div>
       </form>
     </div>
   )
