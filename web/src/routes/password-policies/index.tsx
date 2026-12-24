@@ -233,6 +233,7 @@ function PasswordPoliciesPage() {
                 Min Length
               </SortableHeader>
               <SortableHeader
+                className="hidden md:table-cell"
                 field="pwdMaxAge"
                 activeField={sortField}
                 direction={sortDirection}
@@ -241,12 +242,16 @@ function PasswordPoliciesPage() {
                 Max Age
               </SortableHeader>
               <TableHead>Lockout</TableHead>
-              <TableHead>History</TableHead>
+              <TableHead className="hidden md:table-cell">History</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={canWrite ? 6 : 5} />
+              <TableSkeletonRows
+                rows={Math.min(pageSize, 8)}
+                columns={canWrite ? 6 : 5}
+                hideBelowMd={canWrite ? [3, 5] : [2, 4]}
+              />
             ) : (
               <>
                 {sortedPolicies.map((policy) => (
@@ -278,7 +283,7 @@ function PasswordPoliciesPage() {
                 <TableCell>
                   {policy.pwdMinLength ? `${policy.pwdMinLength} chars` : '-'}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   {formatSeconds(policy.pwdMaxAge)}
                 </TableCell>
                 <TableCell>
@@ -291,7 +296,7 @@ function PasswordPoliciesPage() {
                     <Badge variant="secondary">Disabled</Badge>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   {policy.pwdInHistory ? `${policy.pwdInHistory} passwords` : '-'}
                 </TableCell>
               </TableRow>

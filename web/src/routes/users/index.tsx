@@ -300,7 +300,10 @@ function UsersPage() {
               >
                 Name
               </SortableHeader>
+              {/* Below md: who, and whether the account works. The status was the
+                  last column, off the edge of a phone. */}
               <SortableHeader
+                className="hidden md:table-cell"
                 field="mail"
                 activeField={sortField}
                 direction={sortDirection}
@@ -309,6 +312,7 @@ function UsersPage() {
                 Email
               </SortableHeader>
               <SortableHeader
+                className="hidden md:table-cell"
                 field="employeeType"
                 activeField={sortField}
                 direction={sortDirection}
@@ -317,6 +321,7 @@ function UsersPage() {
                 Type
               </SortableHeader>
               <SortableHeader
+                className="hidden md:table-cell"
                 field="groupsCount"
                 activeField={sortField}
                 direction={sortDirection}
@@ -324,12 +329,16 @@ function UsersPage() {
               >
                 Groups
               </SortableHeader>
-              <TableHead className="w-36">Status</TableHead>
+              <TableHead className="md:w-36">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={canWrite ? 7 : 6} />
+              <TableSkeletonRows
+                rows={Math.min(pageSize, 8)}
+                columns={canWrite ? 7 : 6}
+                hideBelowMd={canWrite ? [3, 4, 5] : [2, 3, 4]}
+              />
             ) : (
               <>
                 {users.map((user) => (
@@ -358,8 +367,8 @@ function UsersPage() {
                   </Link>
                 </TableCell>
                 <TableCell>{user.displayName || user.cn}</TableCell>
-                <TableCell>{user.mail || '-'}</TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">{user.mail || '-'}</TableCell>
+                <TableCell className="hidden md:table-cell">
                   {user.employeeType ? (
                     <Badge
                       className="tone"
@@ -371,7 +380,7 @@ function UsersPage() {
                     <span className="text-muted-foreground">-</span>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   <div className="flex items-center gap-1">
                     <Users className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>{user.groupsCount ?? 0}</span>

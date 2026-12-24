@@ -235,6 +235,7 @@ function GroupsPage() {
                 Description
               </SortableHeader>
               <SortableHeader
+                className="hidden md:table-cell"
                 field="gidNumber"
                 activeField={sortField}
                 direction={sortDirection}
@@ -254,7 +255,11 @@ function GroupsPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={canDelete ? 5 : 4} />
+              <TableSkeletonRows
+                rows={Math.min(pageSize, 8)}
+                columns={canDelete ? 5 : 4}
+                hideBelowMd={canDelete ? [3] : [2]}
+              />
             ) : (
               <>
                 {groups.map((group) => (
@@ -278,7 +283,7 @@ function GroupsPage() {
                   </Link>
                 </TableCell>
                 <TableCell>{group.description || '-'}</TableCell>
-                <TableCell>{group.gidNumber}</TableCell>
+                <TableCell className="hidden md:table-cell">{group.gidNumber}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1">
                     <Users className="h-4 w-4 text-muted-foreground" />

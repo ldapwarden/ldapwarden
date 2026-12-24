@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from '@tanstack/react-router'
 import {
   Activity,
   CalendarClock,
@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react'
+import { Select } from '@/components/ui/select'
 import { isAlert, useAttention } from '@/lib/attention'
 
 export const Route = createFileRoute('/admin')({
@@ -61,6 +62,8 @@ const NAV: { group?: string; items: AdminNavItem[] }[] = [
 
 function AdminLayout() {
   const { data: attention } = useAttention()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const alerts = attention?.filter((item) => isAlert(item.severity)).length ?? 0
 
   return (
@@ -69,13 +72,26 @@ function AdminLayout() {
         <p className="mb-2 hidden px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:block">
           Administration
         </p>
-        {/* Below md the groups collapse into one wrapping row of links: a
-            sidebar beside the content would leave the content no width. */}
-        <div className="flex flex-wrap gap-1 md:flex-col md:gap-4">
+        {/* Below md, a select: a sidebar would leave the content no width, and the
+            links wrapped over five lines above every page. */}
+        <div className="md:hidden">
+          <Select
+            aria-label="Administration page"
+            options={NAV.flatMap(({ items }) =>
+              items.map(({ to, label }) => ({
+                value: to,
+                label: to === '/admin' && alerts > 0 ? `${label} (${alerts})` : label,
+              })),
+            )}
+            value={pathname.replace(/\/$/, '')}
+            onChange={(e) => navigate({ to: e.target.value })}
+          />
+        </div>
+        <div className="hidden flex-col gap-4 md:flex">
           {NAV.map(({ group, items }) => (
-            <div key={group ?? 'top'} className="contents md:block md:space-y-0.5">
+            <div key={group ?? 'top'} className="space-y-0.5">
               {group && (
-                <p className="hidden px-2 pb-1 text-xs font-medium text-muted-foreground md:block">{group}</p>
+                <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">{group}</p>
               )}
               {items.map(({ to, label, icon: Icon }) => (
                 <Link

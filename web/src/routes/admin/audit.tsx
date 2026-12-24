@@ -431,17 +431,17 @@ function AppAuditLog() {
             <TableRow>
               <TableHead className="w-10" />
               <TableHead>Timestamp</TableHead>
-              <TableHead>Actor</TableHead>
+              <TableHead className="hidden md:table-cell">Actor</TableHead>
               <TableHead>Action</TableHead>
               <TableHead>Resource</TableHead>
-              {/* Below md the row keeps who, what and when; the change is one tap
-                  away in the expanded details. */}
+              {/* Below md the row keeps who (under the time), what and when; the
+                  change is one tap away in the expanded details. */}
               <TableHead className="hidden md:table-cell">Change</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={6} hideBelowMd={[5]} />
+              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={6} hideBelowMd={[2, 5]} />
             ) : (
               <>
                 {logs.map((log) => {
@@ -469,10 +469,11 @@ function AppAuditLog() {
                             )}
                           </Button>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap align-top">
+                        <TableCell className="align-top md:whitespace-nowrap">
                           {new Date(log.createdAt).toLocaleString()}
+                          <span className="block font-medium md:hidden">{log.actorUid}</span>
                         </TableCell>
-                        <TableCell className="align-top">
+                        <TableCell className="hidden align-top md:table-cell">
                           <span className="font-medium" title={log.actorDn || undefined}>{log.actorUid}</span>
                         </TableCell>
                         <TableCell className="align-top">
@@ -485,7 +486,7 @@ function AppAuditLog() {
                         </TableCell>
                         <TableCell className="align-top">
                           <div className="max-w-xs" title={log.resourceDn || undefined}>
-                            <span className="text-muted-foreground">{log.resourceType}: </span>
+                            <span className="hidden text-muted-foreground md:inline">{log.resourceType}: </span>
                             {link ? (
                               <Link
                                 to={link.to}
