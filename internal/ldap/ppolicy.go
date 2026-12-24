@@ -234,46 +234,37 @@ func (c *Client) UpdatePasswordPolicy(dn string, req UpdatePasswordPolicyRequest
 	}
 
 	modReq := ldap.NewModifyRequest(dn, nil)
-	hasChanges := false
 
+	// Always a replace, never an add: a policy often stores an explicit 0, which
+	// reads the same as an absent attribute here, and adding a second value to a
+	// single-valued attribute is refused. Unchanged values are not sent, so an
+	// attribute this server's schema lacks (pwdCheckModule) stays out of the way.
 	updateStringValue := func(attr string, newVal *string, currentVal string) {
-		if newVal != nil {
-			if *newVal != "" {
-				if currentVal != "" {
-					modReq.Replace(attr, []string{*newVal})
-				} else {
-					modReq.Add(attr, []string{*newVal})
-				}
-			} else if currentVal != "" {
-				modReq.Delete(attr, nil)
-			}
-			hasChanges = true
+		if newVal != nil && *newVal != currentVal {
+			modReq.Replace(attr, clearing(*newVal))
 		}
 	}
 
 	updateIntValue := func(attr string, newVal *int, currentVal int) {
-		if newVal != nil {
-			if *newVal > 0 {
-				if currentVal > 0 {
-					modReq.Replace(attr, []string{strconv.Itoa(*newVal)})
-				} else {
-					modReq.Add(attr, []string{strconv.Itoa(*newVal)})
-				}
-			} else if currentVal > 0 {
-				modReq.Delete(attr, nil)
-			}
-			hasChanges = true
+		if newVal == nil || *newVal == currentVal {
+			return
 		}
+		val := ""
+		if *newVal > 0 {
+			val = strconv.Itoa(*newVal)
+		}
+		modReq.Replace(attr, clearing(val))
 	}
 
-	updateBoolValue := func(attr string, newVal *bool, currentVal bool) {
+	// Sent even when it looks unchanged: an absent boolean reads as false, which
+	// is not the default of every one of them (pwdAllowUserChange).
+	updateBoolValue := func(attr string, newVal *bool) {
 		if newVal != nil {
 			val := "FALSE"
 			if *newVal {
 				val = "TRUE"
 			}
 			modReq.Replace(attr, []string{val})
-			hasChanges = true
 		}
 	}
 
@@ -286,16 +277,16 @@ func (c *Client) UpdatePasswordPolicy(dn string, req UpdatePasswordPolicyRequest
 	updateIntValue("pwdMinLength", req.PwdMinLength, current.PwdMinLength)
 	updateIntValue("pwdExpireWarning", req.PwdExpireWarning, current.PwdExpireWarning)
 	updateIntValue("pwdGraceAuthNLimit", req.PwdGraceAuthNLimit, current.PwdGraceAuthNLimit)
-	updateBoolValue("pwdLockout", req.PwdLockout, current.PwdLockout)
+	updateBoolValue("pwdLockout", req.PwdLockout)
 	updateIntValue("pwdLockoutDuration", req.PwdLockoutDuration, current.PwdLockoutDuration)
 	updateIntValue("pwdMaxFailure", req.PwdMaxFailure, current.PwdMaxFailure)
 	updateIntValue("pwdFailureCountInterval", req.PwdFailureCountInterval, current.PwdFailureCountInterval)
-	updateBoolValue("pwdMustChange", req.PwdMustChange, current.PwdMustChange)
-	updateBoolValue("pwdAllowUserChange", req.PwdAllowUserChange, current.PwdAllowUserChange)
-	updateBoolValue("pwdSafeModify", req.PwdSafeModify, current.PwdSafeModify)
+	updateBoolValue("pwdMustChange", req.PwdMustChange)
+	updateBoolValue("pwdAllowUserChange", req.PwdAllowUserChange)
+	updateBoolValue("pwdSafeModify", req.PwdSafeModify)
 	updateStringValue("pwdCheckModule", req.PwdCheckModule, current.PwdCheckModule)
 
-	if hasChanges {
+	if len(modReq.Changes) > 0 {
 		if err := c.Modify(modReq); err != nil {
 			return nil, fmt.Errorf("update password policy: %w", err)
 		}
