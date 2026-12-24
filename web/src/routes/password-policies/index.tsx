@@ -302,7 +302,7 @@ function PasswordPoliciesPage() {
                   {policy.pwdLockout ? (
                     // Lockout being on is the protection working, not an alarm.
                     <Badge variant="outline">
-                      after {policy.pwdMaxFailure || 0} attempts
+                      {policy.pwdMaxFailure ? `after ${policy.pwdMaxFailure} attempts` : 'by an administrator'}
                     </Badge>
                   ) : (
                     <Badge variant="secondary">Disabled</Badge>

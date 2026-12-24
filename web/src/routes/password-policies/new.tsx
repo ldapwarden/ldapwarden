@@ -5,6 +5,8 @@ import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldRow } from '@/components/ui/field-row'
+import { DurationInput } from '@/components/ui/duration-input'
+import { CheckQualitySelect } from '@/components/check-quality-select'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
@@ -151,20 +153,10 @@ function NewPasswordPolicyPage() {
                   onChange={(e) => setFormData({ ...formData, pwdMinLength: parseInt(e.target.value) || 0 })}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pwdCheckQuality">Check Quality</Label>
-                <Input
-                  id="pwdCheckQuality"
-                  type="number"
-                  min="0"
-                  max="2"
-                  value={formData.pwdCheckQuality}
-                  onChange={(e) => setFormData({ ...formData, pwdCheckQuality: parseInt(e.target.value) || 0 })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  0=disabled, 1=check if module, 2=always check
-                </p>
-              </div>
+              <CheckQualitySelect
+                value={formData.pwdCheckQuality}
+                onChange={(pwdCheckQuality) => setFormData({ ...formData, pwdCheckQuality })}
+              />
             </FieldRow>
             <div className="space-y-2">
               <Label htmlFor="pwdCheckModule">Check Module</Label>
@@ -181,31 +173,31 @@ function NewPasswordPolicyPage() {
         <Card>
           <CardHeader>
             <CardTitle>Password Expiration</CardTitle>
-            <CardDescription>Settings for password aging (values in seconds)</CardDescription>
+            <CardDescription>Settings for password aging</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <FieldRow>
               <div className="space-y-2">
-                <Label htmlFor="pwdMinAge">Minimum Age (seconds)</Label>
-                <Input
+                <Label htmlFor="pwdMinAge">Minimum Age</Label>
+                <DurationInput
                   id="pwdMinAge"
-                  type="number"
-                  min="0"
+                  label="Minimum Age"
                   value={formData.pwdMinAge}
-                  onChange={(e) => setFormData({ ...formData, pwdMinAge: parseInt(e.target.value) || 0 })}
+                  onChange={(pwdMinAge) => setFormData({ ...formData, pwdMinAge })}
+                  defaultUnit="days"
                 />
                 <p className="text-xs text-muted-foreground">
                   Time before password can be changed (0 = no minimum)
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="pwdMaxAge">Maximum Age (seconds)</Label>
-                <Input
+                <Label htmlFor="pwdMaxAge">Maximum Age</Label>
+                <DurationInput
                   id="pwdMaxAge"
-                  type="number"
-                  min="0"
+                  label="Maximum Age"
                   value={formData.pwdMaxAge}
-                  onChange={(e) => setFormData({ ...formData, pwdMaxAge: parseInt(e.target.value) || 0 })}
+                  onChange={(pwdMaxAge) => setFormData({ ...formData, pwdMaxAge })}
+                  defaultUnit="days"
                 />
                 <p className="text-xs text-muted-foreground">
                   Password expiration time (0 = never expires)
@@ -214,13 +206,13 @@ function NewPasswordPolicyPage() {
             </FieldRow>
             <FieldRow>
               <div className="space-y-2">
-                <Label htmlFor="pwdExpireWarning">Expire Warning (seconds)</Label>
-                <Input
+                <Label htmlFor="pwdExpireWarning">Expire Warning</Label>
+                <DurationInput
                   id="pwdExpireWarning"
-                  type="number"
-                  min="0"
+                  label="Expire Warning"
                   value={formData.pwdExpireWarning}
-                  onChange={(e) => setFormData({ ...formData, pwdExpireWarning: parseInt(e.target.value) || 0 })}
+                  onChange={(pwdExpireWarning) => setFormData({ ...formData, pwdExpireWarning })}
+                  defaultUnit="days"
                 />
               </div>
               <div className="space-y-2">
@@ -287,26 +279,26 @@ function NewPasswordPolicyPage() {
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pwdLockoutDuration">Lockout Duration (s)</Label>
-                  <Input
+                  <Label htmlFor="pwdLockoutDuration">Lockout Duration</Label>
+                  <DurationInput
                     id="pwdLockoutDuration"
-                    type="number"
-                    min="0"
+                    label="Lockout Duration"
                     value={formData.pwdLockoutDuration}
-                    onChange={(e) => setFormData({ ...formData, pwdLockoutDuration: parseInt(e.target.value) || 0 })}
+                    onChange={(pwdLockoutDuration) => setFormData({ ...formData, pwdLockoutDuration })}
+                    defaultUnit="minutes"
                   />
                   <p className="text-xs text-muted-foreground">
                     0 = permanent lock
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pwdFailureCountInterval">Failure Reset (s)</Label>
-                  <Input
+                  <Label htmlFor="pwdFailureCountInterval">Failure Reset</Label>
+                  <DurationInput
                     id="pwdFailureCountInterval"
-                    type="number"
-                    min="0"
+                    label="Failure Reset"
                     value={formData.pwdFailureCountInterval}
-                    onChange={(e) => setFormData({ ...formData, pwdFailureCountInterval: parseInt(e.target.value) || 0 })}
+                    onChange={(pwdFailureCountInterval) => setFormData({ ...formData, pwdFailureCountInterval })}
+                    defaultUnit="minutes"
                   />
                 </div>
               </FieldRow>
