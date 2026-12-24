@@ -23,6 +23,7 @@ import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '@/lib/list-search'
 import { useUrlSearchInput } from '@/lib/use-url-search-input'
 import { useSearchHotkey } from '@/lib/use-hotkey'
 import { resourceLabel, resourceLink } from '@/lib/audit-links'
+import { ACTION_OPTIONS, RESOURCE_TYPE_OPTIONS } from '@/lib/audit-options'
 import { useCollections } from '@/lib/collections'
 import { ChevronDown, ChevronRight, Download, ExternalLink, ScrollText, Search } from 'lucide-react'
 import { Fragment, useCallback, useState, useRef } from 'react'
@@ -34,63 +35,6 @@ import {
   type DirectoryChangesSearch,
   type OriginFilter,
 } from '@/lib/directory-changes'
-
-// Filter options. Values match the backend's resource-type and action strings
-// exactly (see internal/audit/audit.go); labels mirror them so the dropdown
-// reads the same as the action badge in the table.
-const RESOURCE_TYPE_OPTIONS = [
-  { value: '', label: 'All resource types' },
-  { value: 'user', label: 'User' },
-  { value: 'group', label: 'Group' },
-  { value: 'sudorole', label: 'Sudo role' },
-  { value: 'pwdpolicy', label: 'Password policy' },
-  { value: 'netgroup', label: 'Netgroup' },
-  { value: 'schema', label: 'Schema' },
-  { value: 'directory', label: 'Directory' },
-  { value: 'session', label: 'Session' },
-]
-
-const ACTION_OPTIONS = [
-  { value: '', label: 'All actions' },
-  { value: 'login', label: 'login' },
-  { value: 'login.failed', label: 'login.failed' },
-  { value: 'logout', label: 'logout' },
-  { value: 'user.create', label: 'user.create' },
-  { value: 'user.update', label: 'user.update' },
-  { value: 'user.delete', label: 'user.delete' },
-  { value: 'user.rename', label: 'user.rename' },
-  { value: 'user.lock', label: 'user.lock' },
-  { value: 'user.unlock', label: 'user.unlock' },
-  // The directory locking an account by itself, found by the lockout scan — as
-  // opposed to user.lock, which is an administrator doing it here.
-  { value: 'user.lockout', label: 'user.lockout' },
-  { value: 'group.create', label: 'group.create' },
-  { value: 'group.update', label: 'group.update' },
-  { value: 'group.delete', label: 'group.delete' },
-  { value: 'group.rename', label: 'group.rename' },
-  { value: 'group.member.add', label: 'group.member.add' },
-  { value: 'group.member.remove', label: 'group.member.remove' },
-  { value: 'sudorole.create', label: 'sudorole.create' },
-  { value: 'sudorole.update', label: 'sudorole.update' },
-  { value: 'sudorole.delete', label: 'sudorole.delete' },
-  { value: 'sudorole.user.add', label: 'sudorole.user.add' },
-  { value: 'sudorole.user.remove', label: 'sudorole.user.remove' },
-  { value: 'sudorole.group.add', label: 'sudorole.group.add' },
-  { value: 'sudorole.group.remove', label: 'sudorole.group.remove' },
-  { value: 'netgroup.create', label: 'netgroup.create' },
-  { value: 'netgroup.update', label: 'netgroup.update' },
-  { value: 'netgroup.delete', label: 'netgroup.delete' },
-  { value: 'pwdpolicy.create', label: 'pwdpolicy.create' },
-  { value: 'pwdpolicy.update', label: 'pwdpolicy.update' },
-  { value: 'pwdpolicy.delete', label: 'pwdpolicy.delete' },
-  { value: 'schema.refresh', label: 'schema.refresh' },
-  { value: 'policy.selftest', label: 'policy.selftest' },
-  // An LDIF download: not a change, but it hands over every password hash.
-  { value: 'directory.export', label: 'directory.export' },
-  // A view of the password report, which lists the accounts with weak hashes.
-  { value: 'report.passwords', label: 'report.passwords' },
-  { value: 'session.revoke', label: 'session.revoke' },
-]
 
 // AuditSearch is the view state kept in the URL, so a filtered slice of the log
 // — the thing you actually want to hand to someone — is a link.

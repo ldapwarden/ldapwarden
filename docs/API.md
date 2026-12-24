@@ -1685,7 +1685,8 @@ GET /api/audit-logs?limit=50&offset=0
 - `offset` - Pagination offset
 - `actorDn` - Filter by actor DN (exact)
 - `actorUid` - Filter by actor uid (exact)
-- `resourceType` - Filter by resource type (user, group, sudorole, pwdpolicy, schema)
+- `resourceType` - Filter by resource type (user, group, sudorole, pwdpolicy,
+  netgroup, service, host, schema, directory, session)
 - `action` - Filter by action
 - `excludeActions` - Comma-separated actions to leave out, e.g. `login,logout`
 - `search` - Case-insensitive substring match over the actor uid **and** the
@@ -1729,6 +1730,10 @@ curl "http://localhost:8000/api/audit-logs?limit=10&from=2026-01-01&search=jdoe"
 - `sudorole.user.add`, `sudorole.user.remove`
 - `sudorole.group.add`, `sudorole.group.remove`
 - `pwdpolicy.create`, `pwdpolicy.update`, `pwdpolicy.delete`
+- `netgroup.create`, `netgroup.update`, `netgroup.delete`
+- `service.create`, `service.update`, `service.delete`, `service.lock`,
+  `service.unlock`, `service.password`
+- `host.create`, `host.update`, `host.delete`
 - `schema.refresh`
 - `notification.account_expiration`, `notification.password_expiration`
 
