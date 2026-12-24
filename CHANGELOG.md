@@ -7,7 +7,7 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
-## Unreleased
+## 2026.12.24.155649 — 2026-12-24
 
 ### Added
 
