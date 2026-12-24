@@ -268,10 +268,11 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newUser}
                     onChange={(e) => setNewUser(e.target.value)}
+                    aria-label="User to add"
                     placeholder="Username or ALL"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoUser', newUser, setNewUser))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoUser', newUser, setNewUser)}>
+                  <Button aria-label="Add user" type="button" variant="outline" onClick={() => addToArray('sudoUser', newUser, setNewUser)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                   <NetgroupPicker
@@ -301,10 +302,11 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newHost}
                     onChange={(e) => setNewHost(e.target.value)}
+                    aria-label="Host to add"
                     placeholder="Hostname or ALL"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoHost', newHost, setNewHost))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoHost', newHost, setNewHost)}>
+                  <Button aria-label="Add host" type="button" variant="outline" onClick={() => addToArray('sudoHost', newHost, setNewHost)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                   <NetgroupPicker
@@ -346,11 +348,12 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newCommand}
                     onChange={(e) => setNewCommand(e.target.value)}
+                    aria-label="Command to add"
                     placeholder="/usr/bin/command or ALL"
                     className="font-mono"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoCommand', newCommand, setNewCommand))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoCommand', newCommand, setNewCommand)}>
+                  <Button aria-label="Add command" type="button" variant="outline" onClick={() => addToArray('sudoCommand', newCommand, setNewCommand)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -375,10 +378,11 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newRunAs}
                     onChange={(e) => setNewRunAs(e.target.value)}
+                    aria-label="Legacy run-as value to add"
                     placeholder="Username"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoRunAs', newRunAs, setNewRunAs))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoRunAs', newRunAs, setNewRunAs)}>
+                  <Button aria-label="Add legacy run-as value" type="button" variant="outline" onClick={() => addToArray('sudoRunAs', newRunAs, setNewRunAs)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -403,10 +407,11 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newRunAsUser}
                     onChange={(e) => setNewRunAsUser(e.target.value)}
+                    aria-label="Run-as user to add"
                     placeholder="Username or ALL"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoRunAsUser', newRunAsUser, setNewRunAsUser))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoRunAsUser', newRunAsUser, setNewRunAsUser)}>
+                  <Button aria-label="Add run-as user" type="button" variant="outline" onClick={() => addToArray('sudoRunAsUser', newRunAsUser, setNewRunAsUser)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -431,10 +436,11 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newRunAsGroup}
                     onChange={(e) => setNewRunAsGroup(e.target.value)}
+                    aria-label="Run-as group to add"
                     placeholder="Group name or ALL"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoRunAsGroup', newRunAsGroup, setNewRunAsGroup))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoRunAsGroup', newRunAsGroup, setNewRunAsGroup)}>
+                  <Button aria-label="Add run-as group" type="button" variant="outline" onClick={() => addToArray('sudoRunAsGroup', newRunAsGroup, setNewRunAsGroup)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -460,11 +466,12 @@ function SudoRoleDetailPage() {
                   <Input
                     value={newOption}
                     onChange={(e) => setNewOption(e.target.value)}
+                    aria-label="Option to add"
                     placeholder="!authenticate, env_keep, etc."
                     className="font-mono"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addToArray('sudoOption', newOption, setNewOption))}
                   />
-                  <Button type="button" variant="outline" onClick={() => addToArray('sudoOption', newOption, setNewOption)}>
+                  <Button aria-label="Add option" type="button" variant="outline" onClick={() => addToArray('sudoOption', newOption, setNewOption)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>

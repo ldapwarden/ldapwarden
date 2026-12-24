@@ -89,6 +89,7 @@ export function NetgroupPicker({
 
         <div className="space-y-3">
           <Input
+            aria-label="Search netgroups"
             placeholder="Search netgroups..."
             value={picker.input}
             onChange={(e) => picker.setInput(e.target.value)}

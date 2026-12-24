@@ -186,11 +186,12 @@ export function CsvImport({
           <CardContent className="space-y-3">
             {fields.map((f) => (
               <div key={f.key} className="flex items-center gap-3">
-                <label className="w-48 text-sm">
+                <label htmlFor={`map-${f.key}`} className="w-48 text-sm">
                   {f.label}
                   {f.required && <span className="text-destructive"> *</span>}
                 </label>
                 <Select
+                  id={`map-${f.key}`}
                   className="max-w-xs"
                   value={mapping[f.key] ?? IGNORE}
                   onChange={(e) => setMapping((m) => ({ ...m, [f.key]: e.target.value }))}

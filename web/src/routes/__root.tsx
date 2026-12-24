@@ -228,7 +228,7 @@ function RootComponent() {
 
               <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold">
                 <Shield className="h-5 w-5" />
-                <span className="hidden sm:inline md:sr-only lg:not-sr-only">LDAP Warden</span>
+                <span className="sr-only sm:not-sr-only md:sr-only lg:not-sr-only">LDAP Warden</span>
               </Link>
 
               <div className="hidden items-center gap-1 md:flex">

@@ -171,6 +171,7 @@ function PasswordPoliciesPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             ref={searchRef}
+            aria-label="Search policies"
             placeholder="Search policies..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}

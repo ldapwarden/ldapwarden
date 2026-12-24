@@ -266,6 +266,7 @@ function GroupPickerDialog({
         </DialogHeader>
         <div className="space-y-3">
           <Input
+            aria-label="Search groups"
             placeholder="Search groups..."
             value={picker.input}
             onChange={(e) => picker.setInput(e.target.value)}

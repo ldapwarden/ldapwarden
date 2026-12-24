@@ -224,6 +224,7 @@ function NetgroupDetailPage() {
                   <Input
                     value={newMember}
                     onChange={(e) => setNewMember(e.target.value)}
+                    aria-label="Netgroup to nest"
                     placeholder="Netgroup name"
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter') return

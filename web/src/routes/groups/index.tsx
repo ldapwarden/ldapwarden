@@ -173,6 +173,7 @@ function GroupsPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             ref={searchRef}
+            aria-label="Search groups"
             placeholder="Search groups..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}

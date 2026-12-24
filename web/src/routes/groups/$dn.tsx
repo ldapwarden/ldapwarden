@@ -434,6 +434,7 @@ function MembersTab({
                 <div className="relative">
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
+                    aria-label="Search users"
                     placeholder="Search users..."
                     value={picker.input}
                     onChange={(e) => picker.setInput(e.target.value)}
@@ -841,6 +842,7 @@ function SudoTab({ group, dn, canWrite }: { group: NonNullable<ReturnType<typeof
               <div className="space-y-4">
                 <div className="relative">
                   <Input
+                    aria-label="Search sudo roles"
                     placeholder="Search sudo roles..."
                     value={rolePicker.input}
                     onChange={(e) => rolePicker.setInput(e.target.value)}

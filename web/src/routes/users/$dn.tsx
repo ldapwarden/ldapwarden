@@ -713,6 +713,7 @@ function IdentityTab({ user, dn, canWrite, groups }: { user: NonNullable<ReturnT
                     </DialogHeader>
                     <div className="space-y-4">
                       <Input
+                        aria-label="Search users"
                         placeholder="Search users..."
                         value={managerPicker.input}
                         onChange={(e) => managerPicker.setInput(e.target.value)}
@@ -840,6 +841,7 @@ function IdentityTab({ user, dn, canWrite, groups }: { user: NonNullable<ReturnT
                 <div className="space-y-4">
                   <div className="relative">
                     <Input
+                      aria-label="Search groups"
                       placeholder="Search groups..."
                       value={groupPicker.input}
                       onChange={(e) => groupPicker.setInput(e.target.value)}
@@ -1845,6 +1847,7 @@ function SudoTab({ user, dn, canWrite }: { user: NonNullable<ReturnType<typeof a
               <div className="space-y-4">
                 <div className="relative">
                   <Input
+                    aria-label="Search sudo roles"
                     placeholder="Search sudo roles..."
                     value={rolePicker.input}
                     onChange={(e) => rolePicker.setInput(e.target.value)}
@@ -2612,6 +2615,7 @@ function SecurityTab({ user, dn, canWrite, canDelete, showPoliciesModule, canExp
                 <div className="flex gap-2 items-end">
                   <div className="flex-1">
                     <DatePicker
+                      aria-label="Account expiration date"
                       value={expirationDate}
                       onChange={setExpirationDate}
                       min={new Date().toISOString().split('T')[0]}
@@ -2735,10 +2739,11 @@ function SecurityTab({ user, dn, canWrite, canDelete, showPoliciesModule, canExp
                 </p>
               </div>
               <div>
-                <Label className="text-muted-foreground">Applied Policy</Label>
+                <Label htmlFor="appliedPolicy" className="text-muted-foreground">Applied Policy</Label>
                 {canWrite ? (
                   <>
                     <Select
+                      id="appliedPolicy"
                       value={policyChoice}
                       onChange={(e) => setPolicyChoice(e.target.value)}
                       options={policyOptions}
