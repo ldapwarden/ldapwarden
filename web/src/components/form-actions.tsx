@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Save, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 /**
  * The Discard / Save pair at the foot of a detail form.
@@ -11,8 +12,9 @@ import { Button } from '@/components/ui/button'
  * (the unsaved-changes guard reads it); this puts that on the button, and
  * offers the way back to the stored values that only a reload gave before.
  *
- * Renders the buttons only: the caller keeps its own row, so a form that has a
- * Delete on the other side, or a Cancel for an add-object-class mode, keeps it.
+ * Once the form is dirty the row sticks to the bottom of the window: on a long
+ * form Save was up to two screens below the field just edited. It has to be the
+ * last thing in the form's own container, which is as far as it follows.
  */
 export function FormActions({
   dirty,
@@ -34,7 +36,16 @@ export function FormActions({
   children?: ReactNode
 }) {
   return (
-    <>
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-end gap-2',
+        dirty ? 'sticky bottom-4 z-10 rounded-lg border bg-background p-3 shadow-lg' : 'pt-4',
+      )}
+    >
+      {/* Not in an add mode (no onDiscard): nothing has been edited yet there. */}
+      {dirty && onDiscard && (
+        <span className="mr-auto hidden text-sm text-muted-foreground sm:inline">Unsaved changes</span>
+      )}
       {children}
       {onDiscard && dirty && (
         <Button type="button" variant="outline" disabled={pending} onClick={onDiscard}>
@@ -51,6 +62,6 @@ export function FormActions({
         <Save className="h-4 w-4 mr-1" />
         {pending ? 'Saving...' : 'Save Changes'}
       </Button>
-    </>
+    </div>
   )
 }

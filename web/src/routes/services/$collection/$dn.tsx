@@ -158,14 +158,12 @@ function ServiceDetailPage() {
                 />
               </div>
               {canWrite && (
-                <div className="flex justify-end gap-2">
-                  <FormActions
-                    dirty={isDirty}
-                    pending={update.isPending}
-                    onDiscard={serverForm ? () => setForm(serverForm) : undefined}
-                    submit={() => update.mutate()}
-                  />
-                </div>
+                <FormActions
+                  dirty={isDirty}
+                  pending={update.isPending}
+                  onDiscard={serverForm ? () => setForm(serverForm) : undefined}
+                  submit={() => update.mutate()}
+                />
               )}
             </CardContent>
           </Card>

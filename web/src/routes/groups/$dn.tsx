@@ -361,13 +361,11 @@ function InformationTab({
           </div>
 
           {canWrite && (
-            <div className="flex justify-end gap-2 pt-4">
-              <FormActions
-                dirty={isDirty}
-                pending={updateMutation.isPending}
-                onDiscard={() => setForm({ description: group.description || '' })}
-              />
-            </div>
+            <FormActions
+              dirty={isDirty}
+              pending={updateMutation.isPending}
+              onDiscard={() => setForm({ description: group.description || '' })}
+            />
           )}
         </CardContent>
       </Card>
@@ -736,26 +734,24 @@ function SambaTab({ group, dn, canWrite, hasObjectClass }: { group: NonNullable<
             </div>
           </FieldRow>
 
+          {/* In add mode the defaults are the change: nothing is stored yet to
+              compare them with, so Save stays available. */}
           {canWrite && (
-            <div className="flex justify-end gap-2 pt-4">
-              {/* In add mode the defaults are the change: nothing is stored yet to
-                  compare them with, so Save stays available. */}
-              <FormActions
-                dirty={isDirty || isAddingObjectClass}
-                pending={updateMutation.isPending}
-                onDiscard={isAddingObjectClass ? undefined : () => setFormData(groupSambaForm(group))}
-              >
-                {isAddingObjectClass && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsAddingObjectClass(false)}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </FormActions>
-            </div>
+            <FormActions
+              dirty={isDirty || isAddingObjectClass}
+              pending={updateMutation.isPending}
+              onDiscard={isAddingObjectClass ? undefined : () => setFormData(groupSambaForm(group))}
+            >
+              {isAddingObjectClass && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsAddingObjectClass(false)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </FormActions>
           )}
         </CardContent>
       </Card>

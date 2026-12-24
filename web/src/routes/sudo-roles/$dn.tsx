@@ -474,13 +474,11 @@ function SudoRoleDetailPage() {
         </div>
 
         {canWrite && (
-          <div className="flex justify-end gap-2">
-            <FormActions
-              dirty={isDirty}
-              pending={updateMutation.isPending}
-              onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
-            />
-          </div>
+          <FormActions
+            dirty={isDirty}
+            pending={updateMutation.isPending}
+            onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
+          />
         )}
       </form>
 

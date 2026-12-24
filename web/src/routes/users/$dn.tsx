@@ -802,17 +802,15 @@ function IdentityTab({ user, dn, canWrite, groups }: { user: NonNullable<ReturnT
             </div>
 
             {canWrite && (
-              <div className="flex justify-end gap-2 pt-4">
-                <FormActions
-                  dirty={textFieldsDirty || photoChanged}
-                  pending={updateMutation.isPending}
-                  onDiscard={() => {
-                    setFormData(identityForm(user))
-                    setPhoto(user.jpegPhoto || '')
-                    setPhotoChanged(false)
-                  }}
-                />
-              </div>
+              <FormActions
+                dirty={textFieldsDirty || photoChanged}
+                pending={updateMutation.isPending}
+                onDiscard={() => {
+                  setFormData(identityForm(user))
+                  setPhoto(user.jpegPhoto || '')
+                  setPhotoChanged(false)
+                }}
+              />
             )}
           </CardContent>
         </Card>
@@ -1089,13 +1087,11 @@ function PosixTab({ user, dn, canWrite }: { user: NonNullable<ReturnType<typeof 
           </div>
 
           {canWrite && (
-            <div className="flex justify-end gap-2 pt-4">
-              <FormActions
-                dirty={isDirty}
-                pending={updateMutation.isPending}
-                onDiscard={() => setFormData(posixForm(user))}
-              />
-            </div>
+            <FormActions
+              dirty={isDirty}
+              pending={updateMutation.isPending}
+              onDiscard={() => setFormData(posixForm(user))}
+            />
           )}
         </CardContent>
       </Card>
@@ -1485,26 +1481,24 @@ function SambaTab({ user, dn, canWrite, hasObjectClass }: { user: NonNullable<Re
             </div>
           )}
 
+          {/* In add mode the defaults are the change: nothing is stored yet to
+              compare them with, so Save stays available. */}
           {canWrite && (
-            <div className="flex justify-end gap-2 pt-4">
-              {/* In add mode the defaults are the change: nothing is stored yet to
-                  compare them with, so Save stays available. */}
-              <FormActions
-                dirty={isDirty || isAddingObjectClass}
-                pending={updateMutation.isPending}
-                onDiscard={isAddingObjectClass ? undefined : () => setFormData(sambaForm(user))}
-              >
-                {isAddingObjectClass && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsAddingObjectClass(false)}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </FormActions>
-            </div>
+            <FormActions
+              dirty={isDirty || isAddingObjectClass}
+              pending={updateMutation.isPending}
+              onDiscard={isAddingObjectClass ? undefined : () => setFormData(sambaForm(user))}
+            >
+              {isAddingObjectClass && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsAddingObjectClass(false)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </FormActions>
           )}
         </CardContent>
       </Card>
@@ -1733,26 +1727,24 @@ function ShadowTab({ user, dn, canWrite, hasObjectClass, isSelf }: { user: NonNu
             </div>
           </FieldRow>
 
+          {/* In add mode the defaults are the change: nothing is stored yet to
+              compare them with, so Save stays available. */}
           {canWrite && (
-            <div className="flex justify-end gap-2 pt-4">
-              {/* In add mode the defaults are the change: nothing is stored yet to
-                  compare them with, so Save stays available. */}
-              <FormActions
-                dirty={isDirty || isAddingObjectClass}
-                pending={updateMutation.isPending}
-                onDiscard={isAddingObjectClass ? undefined : () => setFormData(shadowForm(user))}
-              >
-                {isAddingObjectClass && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsAddingObjectClass(false)}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </FormActions>
-            </div>
+            <FormActions
+              dirty={isDirty || isAddingObjectClass}
+              pending={updateMutation.isPending}
+              onDiscard={isAddingObjectClass ? undefined : () => setFormData(shadowForm(user))}
+            >
+              {isAddingObjectClass && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsAddingObjectClass(false)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </FormActions>
           )}
         </CardContent>
       </Card>

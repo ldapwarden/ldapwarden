@@ -255,14 +255,12 @@ function NetgroupDetailPage() {
           </Card>
 
           {canWrite && (
-            <div className="flex justify-end gap-2">
-              <FormActions
-                dirty={isDirty}
-                pending={updateMutation.isPending}
-                onDiscard={serverForm ? () => setForm(serverForm) : undefined}
-                submit={() => updateMutation.mutate()}
-              />
-            </div>
+            <FormActions
+              dirty={isDirty}
+              pending={updateMutation.isPending}
+              onDiscard={serverForm ? () => setForm(serverForm) : undefined}
+              submit={() => updateMutation.mutate()}
+            />
           )}
         </div>
 
