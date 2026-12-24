@@ -1,8 +1,8 @@
 import { TableSkeletonRows } from '@/components/ui/skeleton'
 import { useRememberListSearch } from '@/lib/list-memory'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { api, type SudoRole } from '@/lib/api'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,15 +14,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BulkDeleteActions } from '@/components/bulk-delete-actions'
 import { Pagination } from '@/components/ui/pagination'
-import { Plus, Trash2, Search, ShieldCheck } from 'lucide-react'
+import { Plus, Search, ShieldCheck } from 'lucide-react'
 import { SortableHeader } from '@/components/ui/sortable-header'
 import { Callout } from '@/components/ui/callout'
 import { TableEmptyState } from '@/components/ui/empty-state'
-import { useCallback, useState, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { encodeDN } from '@/lib/utils'
 import { useUrlSearchInput } from '@/lib/use-url-search-input'
 import { useSearchHotkey } from '@/lib/use-hotkey'
@@ -33,7 +32,6 @@ import {
   nextSort,
   type ListSearch,
 } from '@/lib/list-search'
-import { toast } from 'sonner'
 import { requireModule } from '@/lib/use-server-info'
 
 const SORT_FIELDS = ['cn', 'sudoOrder'] as const
@@ -52,13 +50,11 @@ export const Route = createFileRoute('/sudo-roles/')({
 
 function SudoRolesPage() {
   const { hasPermission } = useAuth()
-  const queryClient = useQueryClient()
   const searchParams = Route.useSearch()
   useRememberListSearch('/sudo-roles', searchParams)
   const navigate = Route.useNavigate()
   const { q, sort: sortField, dir: sortDirection, page: currentPage, size: pageSize } =
     listSearchValues<SortField>(searchParams, 'cn')
-  const [deleteRole, setDeleteRole] = useState<SudoRole | null>(null)
 
   const patchSearch = useCallback(
     (patch: Partial<ListSearch<SortField>>, replace = true) => {
@@ -92,18 +88,6 @@ function SudoRolesPage() {
         signal,
       ),
     placeholderData: keepPreviousData,
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (dn: string) => api.sudoRoles.delete(dn),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sudo-roles'] })
-      setDeleteRole(null)
-      toast.success('Sudo role deleted')
-    },
-    onError: (error: Error) => {
-      toast.error(error.message)
-    },
   })
 
   // users:*, not a sudo-specific permission: see the /sudo-roles route block in
@@ -242,14 +226,13 @@ function SudoRolesPage() {
               >
                 Order
               </SortableHeader>
-              {canDelete && <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableSkeletonRows
                 rows={Math.min(pageSize, 8)}
-                columns={canDelete ? 7 : 5}
+                columns={canDelete ? 6 : 5}
                 hideBelowMd={canDelete ? [3, 4] : [2, 3]}
               />
             ) : (
@@ -294,24 +277,12 @@ function SudoRolesPage() {
                   </span>
                 </TableCell>
                 <TableCell>{role.sudoOrder || '-'}</TableCell>
-                {canDelete && (
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete sudo role"
-                      onClick={() => setDeleteRole(role)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </TableCell>
-                )}
               </TableRow>
             ))}
             {sortedRoles.length === 0 && (
               q ? (
                 <TableEmptyState
-                  colSpan={canDelete ? 7 : 5}
+                  colSpan={canDelete ? 6 : 5}
                   icon={Search}
                   title={`No sudo roles match \u201c${q}\u201d`}
                   description="Search matches the role name and description."
@@ -322,7 +293,7 @@ function SudoRolesPage() {
                 </TableEmptyState>
               ) : (
                 <TableEmptyState
-                  colSpan={canDelete ? 7 : 5}
+                  colSpan={canDelete ? 6 : 5}
                   icon={ShieldCheck}
                   title="No sudo roles yet"
                   description={
@@ -357,16 +328,6 @@ function SudoRolesPage() {
           />
         )}
       </div>
-
-      <ConfirmDialog
-        open={!!deleteRole}
-        onOpenChange={(open) => !open && setDeleteRole(null)}
-        title="Delete Sudo Role"
-        description={`Are you sure you want to delete sudo role "${deleteRole?.cn}"? This action cannot be undone.`}
-        error={deleteMutation.error?.message}
-        isPending={deleteMutation.isPending}
-        onConfirm={() => deleteRole && deleteMutation.mutate(deleteRole.dn)}
-      />
     </div>
   )
 }

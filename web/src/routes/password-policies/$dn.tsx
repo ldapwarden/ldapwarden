@@ -3,6 +3,7 @@ import { DNLine } from '@/components/dn-line'
 import { DetailLoadError } from '@/components/detail-load-error'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { showOutcome } from '@/lib/outcome'
+import { DangerZone } from '@/components/danger-zone'
 import { FormActions } from '@/components/form-actions'
 import { BackToList } from '@/components/back-to-list'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
@@ -12,7 +13,6 @@ import { useAuth } from '@/lib/auth'
 import { useSyncedForm } from '@/lib/form-sync'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { ReadOnlyNotice } from '@/components/read-only-notice'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldRow } from '@/components/ui/field-row'
 import { DurationInput } from '@/components/ui/duration-input'
@@ -21,7 +21,6 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { decodeDN } from '@/lib/utils'
 import { toast } from 'sonner'
@@ -407,20 +406,22 @@ function PasswordPolicyDetailPage() {
       </div>
 
       {canWrite && (
-        <div className="flex justify-between">
-          <Button variant="destructive" onClick={() => setShowDeleteDialog(true)}>
-            <Trash2 className="h-4 w-4 mr-1" />
-            Delete
-          </Button>
-          <div className="flex gap-2">
-            <FormActions
-              dirty={isDirty}
-              pending={updateMutation.isPending}
-              onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
-              submit={() => updateMutation.mutate()}
-            />
-          </div>
+        <div className="flex justify-end gap-2">
+          <FormActions
+            dirty={isDirty}
+            pending={updateMutation.isPending}
+            onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
+            submit={() => updateMutation.mutate()}
+          />
         </div>
+      )}
+
+      {canWrite && (
+        <DangerZone
+          title="Delete this policy"
+          description="Accounts that name it stop getting it. You will be told which."
+          onDelete={() => setShowDeleteDialog(true)}
+        />
       )}
 
       <ConfirmDialog

@@ -1,8 +1,8 @@
 import { TableSkeletonRows } from '@/components/ui/skeleton'
 import { useRememberListSearch } from '@/lib/list-memory'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { api, type PasswordPolicy } from '@/lib/api'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,16 +14,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BulkDeleteActions } from '@/components/bulk-delete-actions'
 import { Badge } from '@/components/ui/badge'
 import { Pagination } from '@/components/ui/pagination'
-import { Plus, Trash2, Search, KeyRound } from 'lucide-react'
+import { Plus, Search, KeyRound } from 'lucide-react'
 import { SortableHeader } from '@/components/ui/sortable-header'
 import { Callout } from '@/components/ui/callout'
 import { TableEmptyState } from '@/components/ui/empty-state'
-import { useCallback, useState, useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { encodeDN } from '@/lib/utils'
 import { useUrlSearchInput } from '@/lib/use-url-search-input'
 import { useSearchHotkey } from '@/lib/use-hotkey'
@@ -34,7 +33,6 @@ import {
   nextSort,
   type ListSearch,
 } from '@/lib/list-search'
-import { toast } from 'sonner'
 import { requireModule } from '@/lib/use-server-info'
 
 const SORT_FIELDS = ['cn', 'pwdMaxAge', 'pwdMinLength'] as const
@@ -58,13 +56,11 @@ export const Route = createFileRoute('/password-policies/')({
 
 function PasswordPoliciesPage() {
   const { hasPermission } = useAuth()
-  const queryClient = useQueryClient()
   const searchParams = Route.useSearch()
   useRememberListSearch('/password-policies', searchParams)
   const navigate = Route.useNavigate()
   const { q, sort: sortField, dir: sortDirection, page: currentPage, size: pageSize } =
     listSearchValues<SortField>(searchParams, 'cn')
-  const [deletePolicy, setDeletePolicy] = useState<PasswordPolicy | null>(null)
 
   const patchSearch = useCallback(
     (patch: Partial<ListSearch<SortField>>, replace = true) => {
@@ -98,18 +94,6 @@ function PasswordPoliciesPage() {
         signal,
       ),
     placeholderData: keepPreviousData,
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (dn: string) => api.passwordPolicies.delete(dn),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['password-policies'] })
-      setDeletePolicy(null)
-      toast.success('Password policy deleted')
-    },
-    onError: (error: Error) => {
-      toast.error(error.message)
-    },
   })
 
   const canWrite = hasPermission('settings:write')
@@ -258,12 +242,11 @@ function PasswordPoliciesPage() {
               </SortableHeader>
               <TableHead>Lockout</TableHead>
               <TableHead>History</TableHead>
-              {canWrite && <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={canWrite ? 7 : 5} />
+              <TableSkeletonRows rows={Math.min(pageSize, 8)} columns={canWrite ? 6 : 5} />
             ) : (
               <>
                 {sortedPolicies.map((policy) => (
@@ -311,24 +294,12 @@ function PasswordPoliciesPage() {
                 <TableCell>
                   {policy.pwdInHistory ? `${policy.pwdInHistory} passwords` : '-'}
                 </TableCell>
-                {canWrite && (
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete password policy"
-                      onClick={() => setDeletePolicy(policy)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </TableCell>
-                )}
               </TableRow>
             ))}
             {sortedPolicies.length === 0 && (
               q ? (
                 <TableEmptyState
-                  colSpan={canWrite ? 7 : 5}
+                  colSpan={canWrite ? 6 : 5}
                   icon={Search}
                   title={`No policies match \u201c${q}\u201d`}
                   description="Search matches the policy name and description."
@@ -339,7 +310,7 @@ function PasswordPoliciesPage() {
                 </TableEmptyState>
               ) : (
                 <TableEmptyState
-                  colSpan={canWrite ? 7 : 5}
+                  colSpan={canWrite ? 6 : 5}
                   icon={KeyRound}
                   title="No password policies yet"
                   description={
@@ -374,16 +345,6 @@ function PasswordPoliciesPage() {
           />
         )}
       </div>
-
-      <ConfirmDialog
-        open={!!deletePolicy}
-        onOpenChange={(open) => !open && setDeletePolicy(null)}
-        title="Delete Password Policy"
-        description={`Are you sure you want to delete policy "${deletePolicy?.cn}"? This action cannot be undone.`}
-        error={deleteMutation.error?.message}
-        isPending={deleteMutation.isPending}
-        onConfirm={() => deletePolicy && deleteMutation.mutate(deletePolicy.dn)}
-      />
     </div>
   )
 }

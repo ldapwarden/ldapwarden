@@ -3,6 +3,7 @@ import { DNLine } from '@/components/dn-line'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { recallListSearch } from '@/lib/list-memory'
 import { DetailLoadError } from '@/components/detail-load-error'
+import { DangerZone } from '@/components/danger-zone'
 import { FormActions } from '@/components/form-actions'
 import { BackToList } from '@/components/back-to-list'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
@@ -22,7 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { MultiValueField } from '@/components/ui/multi-value-field'
 import { NetgroupPicker, NetgroupResolutionNotice } from '@/components/netgroup-picker'
 import { NetgroupUsageWarnings, NetgroupContents } from '@/components/netgroup-usage'
-import { ShieldCheck, Plus, Users, Terminal, Clock, Trash2 } from 'lucide-react'
+import { ShieldCheck, Plus, Users, Terminal, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { requireModule } from '@/lib/use-server-info'
 
@@ -472,30 +473,24 @@ function SudoRoleDetailPage() {
           </Card>
         </div>
 
-        {(canWrite || canDelete) && (
-          <div className="flex flex-wrap justify-between gap-2">
-            {/* Delete lived on the list only: an operator reviewing a rule had
-                to go back and find its row to remove it. */}
-            {canDelete ? (
-              <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)}>
-                <Trash2 className="h-4 w-4 mr-1" />
-                Delete
-              </Button>
-            ) : (
-              <span />
-            )}
-            {canWrite && (
-              <div className="flex gap-2">
-                <FormActions
-                  dirty={isDirty}
-                  pending={updateMutation.isPending}
-                  onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
-                />
-              </div>
-            )}
+        {canWrite && (
+          <div className="flex justify-end gap-2">
+            <FormActions
+              dirty={isDirty}
+              pending={updateMutation.isPending}
+              onDiscard={serverForm ? () => setFormData(serverForm) : undefined}
+            />
           </div>
         )}
       </form>
+
+      {canDelete && (
+        <DangerZone
+          title="Delete this sudo role"
+          description="Everyone it grants to loses those commands on the hosts it names."
+          onDelete={() => setDeleteOpen(true)}
+        />
+      )}
 
       <ConfirmDialog
         open={deleteOpen}
