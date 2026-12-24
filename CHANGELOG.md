@@ -25,6 +25,10 @@ of it.
 
 ### Changed
 
+- **With OIDC configured, the sign-in page puts single sign-on first.** The password
+  form is folded behind *Sign in with a local account*; `/login?local=true` opens it
+  directly, a link worth keeping for when the provider is down. Without OIDC nothing
+  changes.
 - **Password policies are entered in days, hours or minutes** rather than seconds,
   and the quality check is chosen by name. A stored duration is never rounded.
 - **A sudo rule's validity is picked as a date and time**, in local time, instead of
@@ -41,6 +45,7 @@ of it.
 - The user page's header shows the full account status, expiry included; the audit
   log names entries instead of spelling out their DN; the lists and the admin menu
   fit a phone.
+- New logo and favicon, readable at small sizes.
 
 ### Fixed
 
