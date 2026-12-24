@@ -192,9 +192,17 @@ test('the nav lists exactly the sections the session can use', async ({ page, or
   await page.goto('/')
   await settle(page)
 
-  const hrefs = await page.locator('nav a[href]').evaluateAll((links) =>
-    links.map((link) => new URL((link as HTMLAnchorElement).href).pathname),
-  )
+  const pathnames = (links: Element[]) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname)
+  const hrefs = await page.locator('nav a[href]').evaluateAll(pathnames)
+  // Past five sections the rest are in the More menu, rendered only while open.
+  const more = page.getByRole('button', { name: /^More sections/ })
+  if (await more.count()) {
+    await more.click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    hrefs.push(...(await page.getByRole('menu').locator('a[href]').evaluateAll(pathnames)))
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
   const listed = SECTIONS.filter((s) => hrefs.includes(s.path)).map((s) => s.key)
   const expected = oracle.sections.filter((v) => v.reachable).map((v) => v.section.key)
   expect(listed.sort()).toEqual(expected.sort())

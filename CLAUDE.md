@@ -320,7 +320,8 @@ MVP implemented with:
   UI offers something the API refuses, or hides something it allows.
 - Sections come from the collections (`useSections()` reads their labels, and adds
   one section per services or hosts collection). Past five sections the navbar
-  shows icons only below 2xl, each with its label as tooltip and accessible name.
+  keeps users, groups, sudo and netgroups by name and puts the others in a More
+  menu (`splitNav`); never icons alone.
 - **The admin area is the navbar's cog icon** (`AdminLink`, with a dot for warnings
   from `/api/admin/attention`) and a main-menu entry below md — not an account-menu
   entry. Its pages live under `routes/admin/` and inherit the guard and sidebar of

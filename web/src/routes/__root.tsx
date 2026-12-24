@@ -1,6 +1,6 @@
 import { createRootRouteWithContext, Outlet, Link, useRouter, useRouterState } from '@tanstack/react-router'
 import { encodeDN } from '@/lib/utils'
-import { useSections, useIsAdmin } from '@/lib/sections'
+import { splitNav, useSections, useIsAdmin } from '@/lib/sections'
 import { pageTitle } from '@/lib/page-title'
 import { BuildFooter } from '@/components/build-footer'
 import { lazy, Suspense } from 'react'
@@ -84,10 +84,7 @@ function RootComponent() {
   // set of visibility rules: see lib/sections.ts.
   const sections = useSections()
   const isAdmin = useIsAdmin()
-  // Past five sections (services and hosts collections add theirs), the labels
-  // no longer fit beside the search and account menu below 2xl: the bar shows
-  // icons, each with its label as tooltip and accessible name.
-  const compactNav = sections.length > 5
+  const { bar: barSections, more: moreSections } = splitNav(sections)
 
   const changePasswordMutation = useMutation({
     mutationFn: async () => {
@@ -104,6 +101,7 @@ function RootComponent() {
 
   // Public routes render without a session; everything else is protected.
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const currentMore = moreSections.find((s) => pathname === s.to || pathname.startsWith(`${s.to}/`))
   const isPublicRoute = pathname === '/login' || pathname.startsWith('/reset-password')
 
   // When the session ends mid-visit (expiry or server-side revocation), a 401
@@ -230,24 +228,57 @@ function RootComponent() {
 
               <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold">
                 <Shield className="h-5 w-5" />
-                <span className="hidden sm:inline">LDAP Warden</span>
+                <span className="hidden sm:inline md:sr-only lg:not-sr-only">LDAP Warden</span>
               </Link>
 
               <div className="hidden items-center gap-1 md:flex">
-                {sections.map(({ to, label, shortLabel, icon: Icon }) => (
-                  <Link key={to} to={to} aria-label={compactNav ? label : undefined}>
+                {barSections.map(({ to, label, shortLabel, icon: Icon }) => (
+                  <Link key={to} to={to}>
                     {({ isActive }) => (
                       <Button
                         variant={isActive ? 'secondary' : 'ghost'}
                         size="sm"
-                        title={compactNav || shortLabel ? label : undefined}
+                        title={shortLabel ? label : undefined}
                       >
-                        <Icon className={compactNav ? 'h-4 w-4 2xl:mr-1' : 'h-4 w-4 mr-1'} aria-hidden="true" />
-                        <span className={compactNav ? 'hidden 2xl:inline' : undefined}>{shortLabel ?? label}</span>
+                        {/* The section names come first: below xl they take the room of
+                            their icons and of the account name, below lg also of
+                            the product name. */}
+                        <Icon className="mr-1 hidden h-4 w-4 xl:block" aria-hidden="true" />
+                        <span>{shortLabel ?? label}</span>
                       </Button>
                     )}
                   </Link>
                 ))}
+                {moreSections.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      {/* Names the section it is on, or nothing in the bar would. */}
+                      <Button
+                        variant={currentMore ? 'secondary' : 'ghost'}
+                        size="sm"
+                        aria-label={currentMore ? `More sections, on ${currentMore.label}` : 'More sections'}
+                      >
+                        <span className="max-w-24 truncate lg:max-w-40">
+                          {currentMore ? (currentMore.shortLabel ?? currentMore.label) : 'More'}
+                        </span>
+                        <ChevronDown className="ml-1 h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-56">
+                      {moreSections.map(({ to, label, icon: Icon }) => (
+                        <DropdownMenuItem key={to} asChild>
+                          <Link
+                            to={to}
+                            className="flex cursor-pointer items-center data-[status=active]:bg-accent data-[status=active]:font-medium"
+                          >
+                            <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+                            {label}
+                          </Link>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -270,7 +301,7 @@ function RootComponent() {
                     fallback={session?.displayName}
                     size="sm"
                   />
-                  <div className="hidden flex-col items-start text-left sm:flex">
+                  <div className="hidden flex-col items-start text-left sm:flex md:hidden xl:flex">
                     <span className="text-sm font-medium">{session?.displayName}</span>
                     <span className="text-xs text-muted-foreground">{session?.userUid}</span>
                   </div>

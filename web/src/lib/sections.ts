@@ -141,6 +141,23 @@ export function useSections(): Section[] {
   }, [info, hasPermission])
 }
 
+// What stays in the bar when not everything fits: the sections worked in daily.
+const PRIMARY_KEYS: ReadonlySet<Section['key']> = new Set(['users', 'groups', 'sudo', 'netgroups'])
+
+/**
+ * Which sections the top bar shows by name and which go in its More menu.
+ *
+ * Up to five fit with their labels. Past that the bar used to drop every label
+ * and leave a row of icons to guess from, Users and Groups nearly alike.
+ */
+export function splitNav(sections: Section[]): { bar: Section[]; more: Section[] } {
+  if (sections.length <= 5) return { bar: sections, more: [] }
+  return {
+    bar: sections.filter((s) => PRIMARY_KEYS.has(s.key)),
+    more: sections.filter((s) => !PRIMARY_KEYS.has(s.key)),
+  }
+}
+
 // "Services" -> "Service", for the create action's label. A label that is not a
 // plain plural is used as is: "New Robots" reads better than a wrong singular.
 function singular(label: string): string {
