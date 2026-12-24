@@ -1,6 +1,17 @@
 import type { AuditLog, Collection } from './api'
 import { collectionForDN } from './collections'
-import { encodeDN } from './utils'
+import { encodeDN, rdnValue } from './utils'
+
+/**
+ * What to call an audit row's resource: the name the handlers recorded, or the
+ * entry's own out of its DN. The whole DN wrapped over three lines to say
+ * "admin"; it belongs in a title and in the expanded details.
+ */
+export function resourceLabel(log: AuditLog): string {
+  const name = log.details?.resourceName
+  if (typeof name === 'string' && name !== '') return name
+  return log.resourceDn ? rdnValue(log.resourceDn) : ''
+}
 
 /** Where an audit row's resource lives: a route and its parameters. */
 export interface ResourceLink {

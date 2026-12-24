@@ -57,6 +57,46 @@ func TestIntegration_AuditLogs_SearchAndDateFilters(t *testing.T) {
 	}
 }
 
+// TestIntegration_AuditLogs_ExcludeActions checks that sign-ins can be left out
+// without hiding the failed ones, in the listing and in the export alike.
+func TestIntegration_AuditLogs_ExcludeActions(t *testing.T) {
+	env := setupTestServer(t)
+	token := loginAs(t, env, "admin", "admin123").Token
+	resp, _ := doJSON(t, env, http.MethodPost, "/api/auth/login",
+		map[string]any{"username": "admin", "password": "wrong"}, "")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("failed login: status=%d", resp.StatusCode)
+	}
+
+	const query = "?limit=100&excludeActions=login,logout"
+	seenFailed := false
+	for _, entry := range listAuditLogs(t, env, token, query).Data {
+		switch entry.Action {
+		case "login", "logout":
+			t.Errorf("excluded action %q listed", entry.Action)
+		case "login.failed":
+			seenFailed = true
+		}
+	}
+	if !seenFailed {
+		t.Error("login.failed was excluded along with login")
+	}
+
+	resp, body := doJSON(t, env, http.MethodGet, "/api/audit-logs/export"+query, nil, token)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("export: status=%d", resp.StatusCode)
+	}
+	rows, err := csv.NewReader(strings.NewReader(string(body))).ReadAll()
+	if err != nil {
+		t.Fatalf("parse export: %v", err)
+	}
+	for _, row := range rows[1:] {
+		if row[3] == "login" || row[3] == "logout" {
+			t.Fatalf("excluded action %q exported", row[3])
+		}
+	}
+}
+
 // TestIntegration_AuditLogs_Actors checks the actor list used by the filter.
 func TestIntegration_AuditLogs_Actors(t *testing.T) {
 	env := setupTestServer(t)

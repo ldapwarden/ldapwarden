@@ -24,6 +24,12 @@ func parseAuditFilters(r *http.Request) audit.ListParams {
 		Search:       q.Get("search"),
 	}
 
+	for _, action := range strings.Split(q.Get("excludeActions"), ",") {
+		if action = strings.TrimSpace(action); action != "" {
+			params.ExcludeActions = append(params.ExcludeActions, action)
+		}
+	}
+
 	// Dates arrive as plain days (YYYY-MM-DD) from the date pickers. `to` covers
 	// the whole day, otherwise picking the same day for both bounds would match
 	// only entries logged at exactly midnight.

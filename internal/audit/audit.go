@@ -183,6 +183,8 @@ type ListParams struct {
 	ActorDN      string
 	ResourceType ResourceType
 	Action       Action
+	// ExcludeActions leaves these out, e.g. the sign-ins that bury the changes.
+	ExcludeActions []string
 	// ActorUID matches the actor by uid rather than DN — what the UI's actor
 	// filter offers, since that is what the table shows.
 	ActorUID string
@@ -217,6 +219,9 @@ func (p ListParams) where() (clause string, args []interface{}) {
 	}
 	if p.Action != "" {
 		add(" AND action = $%d", string(p.Action))
+	}
+	if len(p.ExcludeActions) > 0 {
+		add(" AND action <> ALL($%d)", p.ExcludeActions)
 	}
 	if p.Search != "" {
 		// ILIKE with a leading wildcard cannot use a btree index; acceptable

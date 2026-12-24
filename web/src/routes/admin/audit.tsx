@@ -12,6 +12,7 @@ import {
 import { Pagination } from '@/components/ui/pagination'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Callout } from '@/components/ui/callout'
@@ -21,7 +22,7 @@ import { actionTone, toneStyle } from '@/lib/tones'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '@/lib/list-search'
 import { useUrlSearchInput } from '@/lib/use-url-search-input'
 import { useSearchHotkey } from '@/lib/use-hotkey'
-import { resourceLink } from '@/lib/audit-links'
+import { resourceLabel, resourceLink } from '@/lib/audit-links'
 import { useCollections } from '@/lib/collections'
 import { ChevronDown, ChevronRight, Download, ExternalLink, ScrollText, Search } from 'lucide-react'
 import { Fragment, useCallback, useState, useRef } from 'react'
@@ -99,12 +100,17 @@ interface AuditSearch extends DirectoryChangesSearch {
   actor?: string
   resourceType?: string
   action?: string
+  // Leaves successful sign-ins and sign-outs out.
+  hideSignIns?: true
   q?: string
   from?: string
   to?: string
   page?: number
   size?: number
 }
+
+// Not login.failed: that one is worth seeing.
+const SIGN_IN_ACTIONS = 'login,logout'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -131,6 +137,7 @@ export const Route = createFileRoute('/admin/audit')({
     action: ACTION_OPTIONS.some((o) => o.value !== '' && o.value === raw.action)
       ? (raw.action as string)
       : undefined,
+    hideSignIns: raw.hideSignIns === true ? true : undefined,
     q: typeof raw.q === 'string' && raw.q !== '' ? raw.q : undefined,
     from: typeof raw.from === 'string' && ISO_DAY.test(raw.from) ? raw.from : undefined,
     to: typeof raw.to === 'string' && ISO_DAY.test(raw.to) ? raw.to : undefined,
@@ -158,14 +165,6 @@ function otherDetails(log: AuditLog): Array<[string, unknown]> {
   return Object.entries(log.details ?? {}).filter(
     ([key]) => key !== 'changes' && key !== 'resourceName',
   )
-}
-
-// resourceLabel prefers the human-readable name the handlers record over the raw
-// DN, falling back to the DN (and to a dash for entries with no resource).
-function resourceLabel(log: AuditLog): string {
-  const name = log.details?.resourceName
-  if (typeof name === 'string' && name !== '') return name
-  return log.resourceDn || '-'
 }
 
 // summarise is the one-line preview in the collapsed row: which fields changed,
@@ -226,6 +225,8 @@ function AppAuditLog() {
   const from = search.from ?? ''
   const to = search.to ?? ''
   const q = search.q ?? ''
+  // Asking for one action settles which are listed, sign-ins included.
+  const hideSignIns = action === '' && search.hideSignIns === true
   const currentPage = search.page ?? 1
   const pageSize = search.size ?? DEFAULT_PAGE_SIZE
 
@@ -233,7 +234,7 @@ function AppAuditLog() {
   // keeps what was expanded.
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  const hasFilters = Boolean(actor || resourceType || action || from || to || q)
+  const hasFilters = Boolean(actor || resourceType || action || hideSignIns || from || to || q)
 
   const patchSearch = useCallback(
     (patch: Partial<AuditSearch>, replace = true) => {
@@ -257,6 +258,7 @@ function AppAuditLog() {
     actorUid: actor || undefined,
     resourceType: resourceType || undefined,
     action: action || undefined,
+    excludeActions: hideSignIns ? SIGN_IN_ACTIONS : undefined,
     search: q || undefined,
     from: from || undefined,
     to: to || undefined,
@@ -303,6 +305,7 @@ function AppAuditLog() {
       actor: undefined,
       resourceType: undefined,
       action: undefined,
+      hideSignIns: undefined,
       q: undefined,
       from: undefined,
       to: undefined,
@@ -400,6 +403,19 @@ function AppAuditLog() {
             onChange={(value) => patchSearch({ to: value || undefined, page: undefined })}
           />
         </div>
+        <label
+          htmlFor="audit-hide-sign-ins"
+          className="flex h-9 items-center gap-2 text-sm has-disabled:opacity-50"
+          title={action ? 'An action is already selected' : undefined}
+        >
+          <Checkbox
+            id="audit-hide-sign-ins"
+            checked={hideSignIns}
+            disabled={action !== ''}
+            onCheckedChange={(checked) => patchSearch({ hideSignIns: checked || undefined, page: undefined })}
+          />
+          Hide sign-ins
+        </label>
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             Clear filters
@@ -468,19 +484,19 @@ function AppAuditLog() {
                           </span>
                         </TableCell>
                         <TableCell className="align-top">
-                          <div className="max-w-xs">
+                          <div className="max-w-xs" title={log.resourceDn || undefined}>
                             <span className="text-muted-foreground">{log.resourceType}: </span>
                             {link ? (
                               <Link
                                 to={link.to}
                                 params={link.params as never}
-                                className="inline-flex items-center gap-1 break-all hover:underline"
+                                className="inline-flex items-center gap-1 wrap-anywhere hover:underline"
                               >
                                 {resourceLabel(log)}
                                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                               </Link>
                             ) : (
-                              <span className="break-all">{resourceLabel(log)}</span>
+                              <span className="wrap-anywhere">{resourceLabel(log) || '-'}</span>
                             )}
                           </div>
                         </TableCell>

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { encodeDN } from '@/lib/utils'
-import { resourceLink } from '@/lib/audit-links'
+import { resourceLabel, resourceLink } from '@/lib/audit-links'
 import { useCollections } from '@/lib/collections'
 import { isAlert, useAttention } from '@/lib/attention'
 import { useServerInfo } from '@/lib/use-server-info'
@@ -479,11 +479,10 @@ function ListSkeleton({ rows }: { rows: number }) {
 // deletion.
 function ActivityTarget({ log }: { log: AuditLog }) {
   const collections = useCollections()
-  const name = log.details?.resourceName
-  const target = typeof name === 'string' && name !== '' ? name : log.resourceDn
+  const target = resourceLabel(log)
   const link = resourceLink(log, collections)
   return (
-    <span className="min-w-0 flex-1 truncate">
+    <span className="min-w-0 flex-1 truncate" title={log.resourceDn || undefined}>
       {log.actorUid}
       {target && (
         <>

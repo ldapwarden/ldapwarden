@@ -1214,6 +1214,8 @@ export interface AuditLogParams {
   actorUid?: string
   resourceType?: string
   action?: string
+  // Comma-separated actions to leave out.
+  excludeActions?: string
   // Substring match over the actor uid and the resource DN.
   search?: string
   // Inclusive day bounds, YYYY-MM-DD.

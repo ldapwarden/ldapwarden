@@ -1687,6 +1687,7 @@ GET /api/audit-logs?limit=50&offset=0
 - `actorUid` - Filter by actor uid (exact)
 - `resourceType` - Filter by resource type (user, group, sudorole, pwdpolicy, schema)
 - `action` - Filter by action
+- `excludeActions` - Comma-separated actions to leave out, e.g. `login,logout`
 - `search` - Case-insensitive substring match over the actor uid **and** the
   resource DN: "every entry mentioning jdoe", whether as actor or as target
 - `from`, `to` - Inclusive day bounds (`YYYY-MM-DD`). `to` covers the whole day
@@ -1766,8 +1767,8 @@ GET /api/audit-logs/export
 **Required permission:** `audit:read`
 
 Returns `text/csv` (as an attachment) for the same filters as the listing —
-`actorDn`, `actorUid`, `resourceType`, `action`, `search`, `from`, `to`. Entries
-come oldest first, the order an audit trail is read in, and are capped at 10 000
+`actorDn`, `actorUid`, `resourceType`, `action`, `excludeActions`, `search`,
+`from`, `to`. Entries come oldest first, the order an audit trail is read in, and are capped at 10 000
 rows per request.
 
 Columns: `timestamp` (RFC 3339, UTC), `actor_uid`, `actor_dn`, `action`,
