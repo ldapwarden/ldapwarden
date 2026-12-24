@@ -172,14 +172,11 @@ function UserDetailPage() {
           size="lg"
         />
         <div className="flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-2xl font-bold">{user?.displayName || user?.cn}</h1>
-            {user && isLocked(user) && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-destructive/10 text-destructive">
-                <Lock className="h-3 w-3 mr-1" />
-                Locked
-              </span>
-            )}
+            {/* The users list's own wording: a lapsed expiry refuses the sign-in
+                as surely as a lock, and only the lock used to show here. */}
+            {user && <AccountStatus user={user} withText />}
           </div>
           <DNLine dn={user?.dn} />
         </div>
