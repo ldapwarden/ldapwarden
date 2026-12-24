@@ -1,4 +1,4 @@
-import { decodeDN } from './utils'
+import { decodeDN, rdnValue } from './utils'
 
 export const APP_NAME = 'LDAP Warden'
 
@@ -50,21 +50,19 @@ export function pageTitle(pathname: string): string {
   const section = seg ? SECTIONS[seg] : undefined
   if (!section) return APP_NAME
   if (!sub) return `${section} · ${APP_NAME}`
-  const name = (seg === 'admin' ? ADMIN_PAGES[sub] : undefined) ?? SUBPAGES[sub] ?? rdnValue(sub)
+  const name = (seg === 'admin' ? ADMIN_PAGES[sub] : undefined) ?? SUBPAGES[sub] ?? entryName(sub)
   return name ? `${name} · ${section} · ${APP_NAME}` : `${section} · ${APP_NAME}`
 }
 
-// rdnValue reads "jdoe" out of the encoded "uid=jdoe,ou=People,…", or returns
+// entryName reads "jdoe" out of the encoded "uid=jdoe,ou=People,…", or returns
 // undefined for anything that is not an encoded DN.
-function rdnValue(encoded: string): string | undefined {
+function entryName(encoded: string): string | undefined {
   let dn: string
   try {
     dn = decodeDN(decodeURIComponent(encoded))
   } catch {
     return undefined
   }
-  // Up to the first comma that is not escaped; RFC 4514 escapes are a
-  // backslash before the character.
-  const match = /^[^=,]+=((?:\\.|[^,\\])+)/.exec(dn)
-  return match ? match[1].replace(/\\(.)/g, '$1') : undefined
+  const name = rdnValue(dn)
+  return name === dn ? undefined : name
 }

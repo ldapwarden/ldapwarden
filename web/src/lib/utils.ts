@@ -5,16 +5,42 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/**
+ * A DN as a URL path segment: unpadded base64url of its UTF-8 bytes.
+ *
+ * Through the bytes because btoa only takes characters up to U+00FF: given
+ * "cn=Łukasz" it throws, and took down every page that linked to the entry.
+ */
 export function encodeDN(dn: string): string {
-  return btoa(dn).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const binary = Array.from(new TextEncoder().encode(dn), (b) => String.fromCharCode(b)).join('')
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+/**
+ * The DN behind a path segment. Never throws: it runs while a page renders, and
+ * a mangled link should end in "this user does not exist", not in the crash
+ * screen. What is not base64 is returned as it is, for the server to refuse.
+ */
 export function decodeDN(encoded: string): string {
   let base64 = encoded.replace(/-/g, '+').replace(/_/g, '/')
   while (base64.length % 4) {
     base64 += '='
   }
-  return atob(base64)
+  let binary: string
+  try {
+    binary = atob(base64)
+  } catch {
+    return encoded
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(
+      Uint8Array.from(binary, (c) => c.charCodeAt(0)),
+    )
+  } catch {
+    // Links made before the encoding went through UTF-8 hold one byte per
+    // character, so "é" is not valid UTF-8 there and reads back as is.
+    return binary
+  }
 }
 
 // Helper function to parse LDAP generalized time to Date object
@@ -118,7 +144,8 @@ export function expiryInstantTitle(timestamp: string): string {
  * to the whole string if there is no `=`.
  */
 export function rdnValue(dn: string): string {
-  const first = dn.split(',')[0]
-  const eq = first.indexOf('=')
-  return eq === -1 ? dn : first.slice(eq + 1).trim()
+  // Up to the first comma that is not escaped; RFC 4514 escapes are a
+  // backslash before the character.
+  const match = /^[^=,]+=((?:\\.|[^,\\])+)/.exec(dn)
+  return match ? match[1].replace(/\\(.)/g, '$1').trim() : dn
 }
