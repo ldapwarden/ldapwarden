@@ -139,9 +139,9 @@ func TestIntegration_Overview_ReportsCapability(t *testing.T) {
 	}
 	// Whatever the answer, it has to be one of the three — the UI switches on it.
 	switch config.Capabilities.PolicyEnforcement {
-	case "enforced", "not-enforced", "unknown":
+	case "enforced", "lock-ignored", "not-enforced", "unknown":
 	default:
-		t.Errorf("policyEnforcement=%q is not one of enforced/not-enforced/unknown",
+		t.Errorf("policyEnforcement=%q is not one of enforced/lock-ignored/not-enforced/unknown",
 			config.Capabilities.PolicyEnforcement)
 	}
 }

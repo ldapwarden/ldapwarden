@@ -121,7 +121,7 @@ function UserDetailPage() {
   // backend refuses to write one otherwise, so the controls stay hidden rather
   // than failing on submit.
   const canExpire = serverInfo?.capabilities?.scheduledExpirySupported ?? false
-  // Only ever "not-enforced" on evidence — see PolicyEnforcementSchema. Anything
+  // Only ever "not-enforced" or "lock-ignored" on evidence — see PolicyEnforcementSchema. Anything
   // else, including the usual "unknown", stays silent rather than crying wolf.
   const policyEnforcement = serverInfo?.capabilities?.policyEnforcement ?? 'unknown'
 
@@ -2545,6 +2545,16 @@ function SecurityTab({ user, dn, canWrite, canDelete, showPoliciesModule, canExp
                 written but <strong>not enforced</strong> — the account will keep authenticating.
                 Set <code>olcPPolicyDefault</code> on the ppolicy overlay, or a{' '}
                 <code>pwdPolicySubentry</code> on this entry.
+              </Callout>
+            </div>
+          )}
+
+          {policyEnforcement === 'lock-ignored' && !user.pwdPolicySubentry && (
+            <div className="pt-4 border-t">
+              <Callout variant="error">
+                The directory&apos;s password policy has <code>pwdLockout</code> off, so a lock is
+                written but <strong>not enforced</strong> — the account will keep authenticating.
+                Turn on Enable Lockout in the policy. Account expiry is enforced.
               </Callout>
             </div>
           )}

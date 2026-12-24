@@ -61,6 +61,8 @@ func (s *Server) attention(ctx context.Context, now time.Time) []attentionItem {
 	switch s.ldapClient.Capabilities().PolicyEnforcement {
 	case ldap.EnforcementNotEnforced:
 		add("policy.not_enforced", ldap.SeverityCritical, nil)
+	case ldap.EnforcementLockIgnored:
+		add("policy.lock_ignored", ldap.SeverityCritical, nil)
 	case ldap.EnforcementUnknown:
 		add("policy.unknown", ldap.SeverityInfo, nil)
 	}

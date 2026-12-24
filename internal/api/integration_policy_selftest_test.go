@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"testing"
 
+	ldaplib "github.com/go-ldap/ldap/v3"
+
 	"github.com/ldapwarden/ldapwarden/internal/ldap"
 )
 
@@ -38,11 +40,11 @@ func TestIntegration_PolicySelfTest_ReachesAVerdictAndCleansUp(t *testing.T) {
 	result := runSelfTest(t, env, token)
 
 	switch result.Result {
-	case ldap.EnforcementEnforced, ldap.EnforcementNotEnforced:
+	case ldap.EnforcementEnforced, ldap.EnforcementLockIgnored, ldap.EnforcementNotEnforced:
 	case ldap.EnforcementUnknown:
 		t.Logf("inconclusive, which is a legitimate outcome: %s", result.Detail)
 	default:
-		t.Errorf("result=%q is not one of the three states", result.Result)
+		t.Errorf("result=%q is not a known state", result.Result)
 	}
 
 	if !result.CleanedUp {
@@ -63,6 +65,43 @@ func TestIntegration_PolicySelfTest_ReachesAVerdictAndCleansUp(t *testing.T) {
 	if env.LDAP.Capabilities().ScheduledExpiry && result.Result != ldap.EnforcementEnforced {
 		t.Errorf("the test directory does not enforce its policy (result=%q): %s",
 			result.Result, result.Detail)
+	}
+}
+
+// TestIntegration_PolicySelfTest_TellsAnIgnoredLockFromNoPolicy turns pwdLockout
+// off in the default policy. ppolicy then skips pwdAccountLockedTime but still
+// honours pwdEndTime, and reporting that as "no policy applies" sent people to
+// check an olcPPolicyDefault that was fine.
+func TestIntegration_PolicySelfTest_TellsAnIgnoredLockFromNoPolicy(t *testing.T) {
+	env := setupTestServer(t)
+	token := loginAs(t, env, "admin", "admin123").Token
+	if !env.LDAP.Capabilities().ScheduledExpiry {
+		t.Skip("the directory has no pwdEndTime")
+	}
+
+	setLockout := func(value string) error {
+		req := ldaplib.NewModifyRequest("cn=default,"+env.LDAP.PpolicyBaseDN(), nil)
+		req.Replace("pwdLockout", []string{value})
+		return env.LDAP.Modify(req)
+	}
+	t.Cleanup(func() {
+		if err := setLockout("TRUE"); err != nil {
+			t.Errorf("restore pwdLockout on the default policy: %v", err)
+		}
+	})
+	if err := setLockout("FALSE"); err != nil {
+		t.Fatalf("turn pwdLockout off: %v", err)
+	}
+
+	result := runSelfTest(t, env, token)
+	if result.Result != ldap.EnforcementLockIgnored {
+		t.Errorf("result = %q, want %q: %v", result.Result, ldap.EnforcementLockIgnored, result.Steps)
+	}
+	if !result.CleanedUp {
+		t.Errorf("the probe entry was left behind at %s", result.ProbeDN)
+	}
+	if got := env.LDAP.Capabilities().PolicyEnforcement; got != ldap.EnforcementLockIgnored {
+		t.Errorf("capabilities report %q, want %q", got, ldap.EnforcementLockIgnored)
 	}
 }
 

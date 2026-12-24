@@ -1956,7 +1956,7 @@ nothing here scans the directory.
 ```
 
 `severity` is `critical`, `warning` or `info`; only the first two light the dot.
-Codes: `database.unreachable`, `directory.unreachable`, `policy.not_enforced`,
+Codes: `database.unreachable`, `directory.unreachable`, `policy.not_enforced`, `policy.lock_ignored`,
 `policy.unknown`, `policy.default_dn_unset`, `ldap.cleartext` (an `ldap://` URL to a
 non-loopback host without StartTLS), `ldap.tls_skip_verify`, `app.dev_mode`,
 `mail.disabled`, `task.overdue`, `task.failed`. The UI owns the sentences
@@ -2151,7 +2151,8 @@ authenticating.
 | `policyEnforcement` | Meaning |
 |---|---|
 | `enforced` | A policy was seen to apply. |
-| `not-enforced` | Proven: either `cn=config` was readable and carries no default policy, or a self-test locked an account and it authenticated anyway. |
+| `lock-ignored` | Proven by a self-test: a policy applies and enforces `pwdEndTime`, but its `pwdLockout` is not `TRUE`, so a locked account keeps authenticating — one locked by an administrator included. |
+| `not-enforced` | Proven: either `cn=config` was readable and carries no default policy, or a self-test locked and then expired an account and it authenticated anyway. Without `pwdEndTime` (OpenLDAP before 2.5) the self-test cannot rule out `lock-ignored`, and its `detail` says so. |
 | `unknown` | The normal answer. The bind identity cannot read `cn=config`, and nothing else distinguishes the two states. Not a problem in itself. |
 
 `unknown` is honest rather than lazy. With an ordinary bind identity, `cn=config`
@@ -2173,7 +2174,9 @@ POST /api/admin/policy-selftest
 The only definitive answer, and the reason it is an explicit action: it **writes to
 the directory**. It creates `uid=ldapwarden-policy-selftest` in the user OU, gives
 it a random password, checks it can authenticate, locks it, checks whether the
-directory now refuses it, and removes the entry. `409` if that DN is already taken
+directory now refuses it, and removes the entry. When the lock is ignored it also
+sets a past `pwdEndTime` and tries again, which tells a policy with `pwdLockout`
+off (`lock-ignored`) from no policy at all (`not-enforced`). `409` if that DN is already taken
 — an entry the self-test did not create is never touched.
 
 ```json

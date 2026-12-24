@@ -781,9 +781,10 @@ export const PasswordPoliciesResponseSchema = z.object({
 // Whether the directory actually enforces a password policy. "unknown" is the
 // normal answer and means the app cannot tell from its bind identity — every
 // readable signal is identical either way — not that anything is wrong. Only a
-// self-test, or a readable cn=config, settles it.
+// self-test, or a readable cn=config, settles it. "lock-ignored": a policy applies
+// and honours expiry, but not locks, because its pwdLockout is off.
 export const PolicyEnforcementSchema = z
-  .enum(['enforced', 'not-enforced', 'unknown'])
+  .enum(['enforced', 'lock-ignored', 'not-enforced', 'unknown'])
   .catch('unknown')
 export type PolicyEnforcement = z.infer<typeof PolicyEnforcementSchema>
 

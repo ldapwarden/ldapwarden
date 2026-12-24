@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -21,8 +22,9 @@ var ErrSelfTestEntryExists = errors.New("the self-test entry already exists: rem
 
 // PolicySelfTest is the outcome of TestPolicyEnforcement.
 type PolicySelfTest struct {
-	// Result is the verdict: enforced, not-enforced, or unknown when the test
-	// could not reach a conclusion (which is not the same as "not enforced").
+	// Result is the verdict: enforced, lock-ignored, not-enforced, or unknown when
+	// the test could not reach a conclusion (which is not the same as "not
+	// enforced").
 	Result Enforcement `json:"result"`
 	// ProbeDN is the entry that was created and removed.
 	ProbeDN string `json:"probeDn"`
@@ -123,11 +125,46 @@ func (c *Client) TestPolicyEnforcement() (*PolicySelfTest, error) {
 		return test, nil
 	}
 
-	test.Result = EnforcementNotEnforced
 	step("bind still succeeded after locking")
-	test.Detail = "the account was locked and the directory let it authenticate anyway: " +
-		"no password policy applies to new entries in this OU, so locking and account expiry will have no effect. " +
-		"Set olcPPolicyDefault on the ppolicy overlay, or a pwdPolicySubentry on each entry."
+
+	// An ignored lock has two causes. With no policy, ppolicy enforces nothing;
+	// with one whose pwdLockout is not TRUE, it skips pwdAccountLockedTime — a lock
+	// set by hand included — and still honours pwdEndTime. So expire the probe: the
+	// lock is known to do nothing, and a refusal now can only come from a policy.
+	expired := GeneralizedTime(time.Now().Add(-24 * time.Hour))
+	expReq := ldap.NewModifyRequest(dn, nil)
+	expReq.Replace(expiryAttr, []string{expired})
+	if err := c.Modify(expReq); err != nil {
+		// No pwdEndTime before OpenLDAP 2.5: the two causes cannot be told apart.
+		step("could not write %s: %v", expiryAttr, err)
+		test.Result = EnforcementNotEnforced
+		test.Detail = "the account was locked and the directory let it authenticate anyway. Either no password " +
+			"policy applies to new entries in this OU (set olcPPolicyDefault on the ppolicy overlay, or a " +
+			"pwdPolicySubentry on each entry), or the one that applies does not have pwdLockout set to TRUE."
+		return test, nil
+	}
+	step("wrote %s = %s", expiryAttr, expired)
+
+	err = c.Bind(dn, password)
+	switch {
+	case err == nil:
+		step("bind still succeeded after expiring")
+		test.Result = EnforcementNotEnforced
+		test.Detail = "the account was locked, then expired, and the directory let it authenticate anyway: " +
+			"no password policy applies to new entries in this OU, so locking and account expiry will have no effect. " +
+			"Set olcPPolicyDefault on the ppolicy overlay, or a pwdPolicySubentry on each entry."
+	case ldap.IsErrorWithCode(err, ldap.LDAPResultInvalidCredentials):
+		step("bind refused after expiring — a policy applies, but it ignores locks")
+		test.Result = EnforcementLockIgnored
+		test.Detail = "a password policy applies and account expiry is enforced, but locks are ignored, " +
+			"including those set by an administrator: pwdLockout is not TRUE in that policy. " +
+			"Turn on Enable Lockout in the policy, then run this test again."
+	default:
+		// A dropped connection is not a refusal.
+		step("bind after expiring failed: %v", err)
+		test.Detail = fmt.Sprintf(
+			"locking had no effect, but whether a policy applies at all could not be checked: %v", err)
+	}
 	return test, nil
 }
 

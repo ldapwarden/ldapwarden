@@ -36,7 +36,7 @@ type CapabilitiesResponse struct {
 	// second question is PolicyEnforcement.
 	ScheduledExpirySupported bool `json:"scheduledExpirySupported"`
 
-	// PolicyEnforcement is "enforced", "not-enforced" or "unknown". Unknown is
+	// PolicyEnforcement is "enforced", "lock-ignored", "not-enforced" or "unknown". Unknown is
 	// the normal answer — it means the bind identity cannot read cn=config, not
 	// that anything is wrong. See POST /api/admin/policy-selftest for a
 	// definitive answer.

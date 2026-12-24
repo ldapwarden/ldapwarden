@@ -267,7 +267,7 @@ function NewPasswordPolicyPage() {
           <CardContent className="space-y-4">
             <Switch
               label="Enable Lockout"
-              description="Lock account after too many failed attempts"
+              description="Lock accounts after too many failed attempts. Locks set by an administrator need it too: when off, the directory ignores them."
               checked={formData.pwdLockout}
               onCheckedChange={(checked) => setFormData({ ...formData, pwdLockout: checked })}
             />
@@ -282,6 +282,9 @@ function NewPasswordPolicyPage() {
                     value={formData.pwdMaxFailure}
                     onChange={(e) => setFormData({ ...formData, pwdMaxFailure: parseInt(e.target.value) || 0 })}
                   />
+                  <p className="text-xs text-muted-foreground">
+                    0 = no automatic lock
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="pwdLockoutDuration">Lockout Duration (s)</Label>

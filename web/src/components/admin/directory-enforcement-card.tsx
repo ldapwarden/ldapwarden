@@ -36,6 +36,8 @@ export function DirectoryEnforcementCard({
       queryClient.invalidateQueries({ queryKey: ['admin', 'config'] })
       if (res.result === 'enforced') {
         toast.success('The directory enforces the password policy')
+      } else if (res.result === 'lock-ignored') {
+        toast.warning('The directory ignores account locks')
       } else if (res.result === 'not-enforced') {
         toast.warning('The directory does not enforce any password policy')
       } else {
@@ -54,6 +56,13 @@ export function DirectoryEnforcementCard({
       tone: 'text-success',
       label: 'Enforced',
       blurb: 'A password policy applies. Locking an account and expiring it will be honoured by the directory.',
+    },
+    'lock-ignored': {
+      icon: ShieldAlert,
+      tone: 'text-destructive',
+      label: 'Locks ignored',
+      blurb:
+        'A password policy applies and account expiry is honoured, but locked accounts keep authenticating: pwdLockout is off in that policy. Turn on Enable Lockout in the policy, then run the self-test again.',
     },
     'not-enforced': {
       icon: ShieldAlert,
@@ -137,15 +146,17 @@ export function DirectoryEnforcementCard({
         {result && (
           <Callout
             variant={
-              result.result === 'enforced' ? 'success' : result.result === 'not-enforced' ? 'error' : 'warning'
+              result.result === 'enforced' ? 'success' : result.result === 'unknown' ? 'warning' : 'error'
             }
           >
             <p className="font-medium">
               {result.result === 'enforced'
                 ? 'Enforced: a locked probe account was refused.'
-                : result.result === 'not-enforced'
-                  ? 'Not enforced: a locked probe account authenticated anyway.'
-                  : 'Inconclusive.'}
+                : result.result === 'lock-ignored'
+                  ? 'Locks ignored: a locked probe account authenticated, an expired one was refused.'
+                  : result.result === 'not-enforced'
+                    ? 'Not enforced: a locked probe account authenticated anyway.'
+                    : 'Inconclusive.'}
             </p>
             {result.detail && <p className="mt-1 text-xs">{result.detail}</p>}
             {/* The steps are the evidence — a verdict about security should be
@@ -177,7 +188,8 @@ export function DirectoryEnforcementCard({
         description={
           'This is the only way to know for certain, and it writes to the directory: it creates ' +
           'the entry uid=ldapwarden-policy-selftest in the user OU, gives it a random password, ' +
-          'locks it, tries to authenticate as it, and removes it. The verdict covers newly created ' +
+          'locks it, tries to authenticate as it, and removes it. If the lock is ignored, it also tries ' +
+          'an expiry date before removing it. The verdict covers newly created ' +
           'entries in that OU. If an entry with that name already exists, nothing is touched.'
         }
         confirmLabel="Run self-test"

@@ -38,6 +38,12 @@ export function describeAttention(item: AttentionItem): AttentionMessage {
         description: 'Locked and expired accounts keep authenticating: the directory stores the lock and ignores it.',
         to: '/admin/directory',
       }
+    case 'policy.lock_ignored':
+      return {
+        title: 'Account locks are ignored',
+        description: 'Locked accounts keep authenticating: pwdLockout is off in the password policy. Expiry is enforced.',
+        to: '/admin/directory',
+      }
     case 'policy.unknown':
       return {
         title: 'Password policy enforcement is unproven',

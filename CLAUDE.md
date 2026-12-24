@@ -133,8 +133,11 @@ MVP implemented with:
   regardless, so an unenforced directory reports accounts as locked while letting
   them authenticate. **Whether a policy applies is not detectable** from an
   ordinary bind identity: every readable signal is identical either way (see the
-  comment on `Enforcement`). Hence three states, `unknown` by default, and
+  comment on `Enforcement`). Hence `unknown` by default, and
   `POST /api/admin/policy-selftest` as the only proof.
+- **A policy with `pwdLockout` off ignores every lock**, one set by an administrator
+  included: slapd does not read `pwdAccountLockedTime` then, while `pwdEndTime` stays
+  enforced. The self-test reports it as `lock-ignored`, apart from `not-enforced`.
 - **A lock is not self-describing.** `pwdAccountLockedTime` being present does not
   mean the account is locked: ppolicy lifts a timestamped lockout once
   `pwdLockoutDuration` elapses, but it has no timer — it re-reads the value at bind

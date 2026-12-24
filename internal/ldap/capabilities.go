@@ -47,7 +47,7 @@ type Capabilities struct {
 	Netgroups bool
 }
 
-// Enforcement is a three-valued answer, because the honest answer is usually
+// Enforcement always has an "unknown", because the honest answer is usually
 // "cannot tell from here".
 //
 // Every signal readable with an ordinary bind identity is identical whether or
@@ -66,6 +66,9 @@ type Enforcement string
 const (
 	// EnforcementEnforced: a policy was seen to apply.
 	EnforcementEnforced Enforcement = "enforced"
+	// EnforcementLockIgnored: a self-test proved that a policy applies and honours
+	// pwdEndTime, but not a lock, because its pwdLockout is not TRUE.
+	EnforcementLockIgnored Enforcement = "lock-ignored"
 	// EnforcementNotEnforced: the overlay was read and no default policy is set,
 	// or a self-test proved a lock had no effect.
 	EnforcementNotEnforced Enforcement = "not-enforced"
@@ -131,7 +134,10 @@ func (c *Client) Capabilities() Capabilities {
 	// A self-test actually proved something; the passive probe usually cannot. Let
 	// the proof win, but never let it override a config read that disagrees — that
 	// would hide a policy having been removed since.
-	if enforcement == EnforcementUnknown && c.verdict != "" {
+	// "Lock ignored" is no such disagreement: the config read sees that a default
+	// policy is set, not what the policy contains.
+	if c.verdict != "" && (enforcement == EnforcementUnknown ||
+		(enforcement == EnforcementEnforced && c.verdict == EnforcementLockIgnored)) {
 		enforcement = c.verdict
 	}
 	c.caps = Capabilities{

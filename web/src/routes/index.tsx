@@ -152,6 +152,23 @@ function DashboardPage() {
           </p>
         </Callout>
       )}
+      {serverInfo && enforcement === 'lock-ignored' && (
+        <Callout variant="error">
+          <p className="font-medium">The directory ignores account locks.</p>
+          <p className="mt-1">
+            The policy self-test showed a locked account authenticating anyway, so accounts
+            counted as locked here can still log in. Expired accounts are refused.
+            {isAdmin && (
+              <>
+                {' '}
+                <Link to="/admin/directory" hash="directory-enforcement" className="font-medium underline">
+                  See directory enforcement
+                </Link>
+              </>
+            )}
+          </p>
+        </Callout>
+      )}
       {/* Unknown is the default, and only an admin can settle it — so they are
           always told. Anyone else only when there are locked or expired accounts
           whose figure it makes uncertain. */}
