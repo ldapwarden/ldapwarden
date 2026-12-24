@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { encodeDN } from '@/lib/utils'
 import { resourceLink } from '@/lib/audit-links'
 import { useCollections } from '@/lib/collections'
+import { isAlert, useAttention } from '@/lib/attention'
 import { useServerInfo } from '@/lib/use-server-info'
 import { actionTone, toneStyle, type Tone } from '@/lib/tones'
 import { taskCheckedLabel, taskLabel, taskNotifiedLabel } from '@/lib/scheduled-tasks'
@@ -74,6 +75,9 @@ function DashboardPage() {
   const serverInfo = useServerInfo()
   const enforcement = serverInfo?.capabilities?.policyEnforcement ?? 'unknown'
   const isAdmin = session?.roleName === 'admin'
+  // The same count as the dot on the navbar's admin icon.
+  const { data: attention } = useAttention()
+  const alerts = attention?.filter((item) => isAlert(item.severity)).length ?? 0
 
   if (error) {
     return <Callout variant="error">Failed to load the dashboard: {error.message}</Callout>
@@ -93,12 +97,21 @@ function DashboardPage() {
           <h1 className="text-2xl font-bold">
             {session?.displayName ? `Welcome back, ${session.displayName.split(' ')[0]}` : 'Overview'}
           </h1>
+          {/* Says only what was counted: "nothing needs attention" used to sit
+              above a policy warning and an overdue task. */}
           <p className="text-muted-foreground">
-            {needsAttention > 0
-              ? needsAttention === 1
-                ? '1 account needs attention'
-                : `${needsAttention} accounts need attention`
-              : 'Nothing needs attention right now'}
+            {users &&
+              (needsAttention === 0
+                ? 'No account is locked, expired or about to expire'
+                : needsAttention === 1
+                  ? '1 account needs attention'
+                  : `${needsAttention} accounts need attention`)}
+            {users && alerts > 0 && ' · '}
+            {alerts > 0 && (
+              <Link to="/admin" className="font-medium text-foreground underline underline-offset-4">
+                {alerts === 1 ? '1 administration warning' : `${alerts} administration warnings`}
+              </Link>
+            )}
           </p>
         </div>
         {canWrite && (
