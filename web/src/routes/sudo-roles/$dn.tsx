@@ -16,6 +16,7 @@ import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { ReadOnlyNotice } from '@/components/read-only-notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { GeneralizedTimeInput } from '@/components/ui/generalized-time-input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { MultiValueField } from '@/components/ui/multi-value-field'
@@ -226,26 +227,21 @@ function SudoRoleDetailPage() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="sudoNotBefore">Not Before</Label>
-                <Input
+                <GeneralizedTimeInput
                   id="sudoNotBefore"
                   value={formData.sudoNotBefore}
-                  onChange={(e) => setFormData({ ...formData, sudoNotBefore: e.target.value })}
+                  onChange={(sudoNotBefore) => setFormData({ ...formData, sudoNotBefore })}
                   disabled={!canWrite}
-                  placeholder="YYYYMMDDHHmmssZ (e.g., 20240101000000Z)"
                 />
-                <p className="text-xs text-muted-foreground">
-                  Generalized time format: YYYYMMDDHHmmssZ
-                </p>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="sudoNotAfter">Not After</Label>
-                <Input
+                <GeneralizedTimeInput
                   id="sudoNotAfter"
                   value={formData.sudoNotAfter}
-                  onChange={(e) => setFormData({ ...formData, sudoNotAfter: e.target.value })}
+                  onChange={(sudoNotAfter) => setFormData({ ...formData, sudoNotAfter })}
                   disabled={!canWrite}
-                  placeholder="YYYYMMDDHHmmssZ (e.g., 20251231235959Z)"
                 />
               </div>
             </CardContent>
