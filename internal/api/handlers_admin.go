@@ -62,13 +62,18 @@ type DatabaseConfigResponse struct {
 }
 
 type LDAPConfigResponse struct {
-	URL       ConfigValue `json:"url"`
-	BaseDN    ConfigValue `json:"baseDn"`
-	BindDN    ConfigValue `json:"bindDn"`
-	UserOU    ConfigValue `json:"userOu"`
-	GroupOU   ConfigValue `json:"groupOu"`
-	SudoersOU ConfigValue `json:"sudoersOu"`
-	PpolicyOU ConfigValue `json:"ppolicyOu"`
+	URL        ConfigValue `json:"url"`
+	BaseDN     ConfigValue `json:"baseDn"`
+	BindDN     ConfigValue `json:"bindDn"`
+	UserOU     ConfigValue `json:"userOu"`
+	GroupOU    ConfigValue `json:"groupOu"`
+	SudoersOU  ConfigValue `json:"sudoersOu"`
+	PpolicyOU  ConfigValue `json:"ppolicyOu"`
+	NetgroupOU ConfigValue `json:"netgroupOu"`
+	// ServiceOUs and HostOUs are lists: a collections file can define several.
+	// Empty when the deployment manages none.
+	ServiceOUs ConfigValue `json:"serviceOus"`
+	HostOUs    ConfigValue `json:"hostOus"`
 	// DefaultPolicyDN is what olcPPolicyDefault is set to, told to the app rather
 	// than read from cn=config, which the bind identity normally cannot see.
 	DefaultPolicyDN ConfigValue `json:"defaultPolicyDn"`
@@ -144,6 +149,9 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			GroupOU:         getConfigValue("LDAP_GROUP_OU", cfg.LDAP.GroupOU, "ou=Groups"),
 			SudoersOU:       getConfigValue("LDAP_SUDOERS_OU", cfg.LDAP.SudoersOU, "ou=sudoers"),
 			PpolicyOU:       getConfigValue("LDAP_PPOLICY_OU", cfg.LDAP.PpolicyOU, "ou=policies"),
+			NetgroupOU:      getConfigValue("LDAP_NETGROUP_OU", cfg.LDAP.NetgroupOU, "ou=netgroups"),
+			ServiceOUs:      getConfigValue("LDAP_SERVICES_OU", append([]string{}, cfg.LDAP.ServiceOUs...), []string{}),
+			HostOUs:         getConfigValue("LDAP_HOSTS_OU", append([]string{}, cfg.LDAP.HostOUs...), []string{}),
 			DefaultPolicyDN: getConfigValue("LDAP_DEFAULT_POLICY_DN", cfg.LDAP.DefaultPolicyDN, ""),
 			SambaDomainSID:  getConfigValue("LDAP_SAMBA_DOMAIN_SID", cfg.LDAP.SambaDomainSID, ""),
 			MinUID:          getConfigValue("LDAP_MIN_UID", cfg.LDAP.MinUID, 1000),

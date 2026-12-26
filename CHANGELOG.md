@@ -20,6 +20,8 @@ of it.
   says which of the managed classes are ticked at creation, so `shadowAccount` can
   stay editable on existing accounts without new ones getting it. Unset, nothing
   changes.
+- The configuration page shows the netgroups, services and hosts OUs, which were
+  missing next to the others.
 
 ## 2026.12.24.155649 — 2026-12-24
 

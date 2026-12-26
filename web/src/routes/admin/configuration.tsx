@@ -146,6 +146,23 @@ function ConfigurationPage() {
                   description="Organizational Unit for password policies"
                 />
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ConfigField
+                  label="Netgroups OU"
+                  config={config!.ldap.netgroupOu}
+                  description="Organizational Unit for netgroups"
+                />
+                <ConfigField
+                  label="Services OU"
+                  config={config!.ldap.serviceOus}
+                  description="Organizational Units for service accounts. Empty: the services module is off."
+                />
+                <ConfigField
+                  label="Hosts OU"
+                  config={config!.ldap.hostOus}
+                  description="Organizational Units for hosts. Empty: the hosts module is off."
+                />
+              </div>
               <ConfigField
                 label="Default Policy DN"
                 config={config!.ldap.defaultPolicyDn}
