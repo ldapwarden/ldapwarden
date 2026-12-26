@@ -7,7 +7,15 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
-## Unreleased
+## 2026.12.26.101945 — 2026-12-26
+
+### Upgrading
+
+- **Check `DATABASE_URL` if it uses `sslmode=verify-ca`.** Without a root
+  certificate, the server's host name is now verified too, and the app does not
+  start if it does not match. Set `sslrootcert` to keep checking the CA alone.
+  Other modes are unchanged.
+- **PostgreSQL 14 is no longer supported** by the database driver: use 15 or later.
 
 ### Added
 
@@ -20,6 +28,9 @@ of it.
   says which of the managed classes are ticked at creation, so `shadowAccount` can
   stay editable on existing accounts without new ones getting it. Unset, nothing
   changes.
+
+### Fixed
+
 - The configuration page shows the netgroups, services and hosts OUs, which were
   missing next to the others. Values from `LDAPWARDEN_COLLECTIONS_FILE` are marked
   as coming from a file; they were shown as defaults.
@@ -29,9 +40,8 @@ of it.
 - pgx 5.14.0, the PostgreSQL driver, fixes
   [GHSA-w722-7wvf-5whx](https://github.com/jackc/pgx/security/advisories/GHSA-w722-7wvf-5whx):
   a `DATABASE_URL` with `sslmode=verify-ca` and no root certificate accepted a
-  certificate for any host. It now checks the host name too, so such a connection
-  fails if the name does not match: set `sslrootcert` to keep checking the CA
-  alone. The driver no longer supports PostgreSQL 14.
+  certificate for any host, so someone on the network path could impersonate the
+  database. See **Upgrading**.
 
 ## 2026.12.24.155649 — 2026-12-24
 
