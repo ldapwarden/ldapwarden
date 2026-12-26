@@ -24,6 +24,15 @@ of it.
   missing next to the others. Values from `LDAPWARDEN_COLLECTIONS_FILE` are marked
   as coming from a file; they were shown as defaults.
 
+### Security
+
+- pgx 5.14.0, the PostgreSQL driver, fixes
+  [GHSA-w722-7wvf-5whx](https://github.com/jackc/pgx/security/advisories/GHSA-w722-7wvf-5whx):
+  a `DATABASE_URL` with `sslmode=verify-ca` and no root certificate accepted a
+  certificate for any host. It now checks the host name too, so such a connection
+  fails if the name does not match: set `sslrootcert` to keep checking the CA
+  alone. The driver no longer supports PostgreSQL 14.
+
 ## 2026.12.24.155649 — 2026-12-24
 
 ### Added
