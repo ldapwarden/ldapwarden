@@ -16,20 +16,22 @@ func schemaWith(classes ...string) *Schema {
 	return s
 }
 
+var shadowDefault = []string{"inetOrgPerson", "posixAccount", "shadowAccount"}
+
 var testDomain = &SambaDomain{SID: "S-1-5-21-1-2-3", Name: "EXAMPLE", RIDBase: 1000, Source: "directory"}
 
 func TestBuildCreationOptions(t *testing.T) {
 	all := []string{"inetOrgPerson", "posixAccount", "shadowAccount", "ldapPublicKey", "sambaSamAccount"}
 
 	t.Run("only configured classes are offered", func(t *testing.T) {
-		opts := buildCreationOptions([]string{"inetOrgPerson", "posixAccount", "ShadowAccount"}, schemaWith("shadowAccount"), nil, nil)
+		opts := buildCreationOptions([]string{"inetOrgPerson", "posixAccount", "ShadowAccount"}, shadowDefault, schemaWith("shadowAccount"), nil, nil)
 		if len(opts.Classes) != 1 || opts.Classes[0].Name != "shadowAccount" || !opts.Classes[0].Default {
 			t.Errorf("classes = %+v, want shadowAccount alone, ticked", opts.Classes)
 		}
 	})
 
 	t.Run("a class the schema lacks is listed, not offered", func(t *testing.T) {
-		opts := buildCreationOptions(all, schemaWith("shadowAccount"), nil, nil)
+		opts := buildCreationOptions(all, shadowDefault, schemaWith("shadowAccount"), nil, nil)
 		want := map[string]string{"shadowAccount": "", "ldapPublicKey": ClassReasonNotInSchema, "sambaSamAccount": ClassReasonNotInSchema}
 		for _, c := range opts.Classes {
 			if c.Reason != want[c.Name] || c.Available != (want[c.Name] == "") {
@@ -43,25 +45,42 @@ func TestBuildCreationOptions(t *testing.T) {
 
 	t.Run("samba needs a domain", func(t *testing.T) {
 		schema := schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount")
-		opts := buildCreationOptions(all, schema, nil, errNoSambaDomain)
+		opts := buildCreationOptions(all, shadowDefault, schema, nil, errNoSambaDomain)
 		samba, _ := opts.option("sambaSamAccount")
 		if samba.Available || samba.Reason != ClassReasonNoSambaDomain {
 			t.Errorf("without a domain: %+v", samba)
 		}
-		opts = buildCreationOptions(all, schema, nil, errSeveralSambaDomains)
+		opts = buildCreationOptions(all, shadowDefault, schema, nil, errSeveralSambaDomains)
 		samba, _ = opts.option("sambaSamAccount")
 		if samba.Reason != ClassReasonSeveralSambaDomains {
 			t.Errorf("with several domains: %+v", samba)
 		}
-		opts = buildCreationOptions(all, schema, testDomain, nil)
+		opts = buildCreationOptions(all, shadowDefault, schema, testDomain, nil)
 		samba, _ = opts.option("sambaSamAccount")
 		if !samba.Available || samba.Default || opts.SambaDomain != testDomain {
 			t.Errorf("with a domain: %+v, domain %+v", samba, opts.SambaDomain)
 		}
 	})
 
-	t.Run("only classes asking nothing are ticked", func(t *testing.T) {
-		opts := buildCreationOptions(all, schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount"), testDomain, nil)
+	t.Run("a managed class is ticked only when it is a default", func(t *testing.T) {
+		opts := buildCreationOptions(all, []string{"inetOrgPerson", "posixAccount", "sambaSamAccount"},
+			schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount"), testDomain, nil)
+		for _, c := range opts.Classes {
+			if !c.Available || c.Default != (c.Name == "sambaSamAccount") {
+				t.Errorf("%s: available = %v, default = %v", c.Name, c.Available, c.Default)
+			}
+		}
+	})
+
+	t.Run("a default the directory cannot take is not ticked", func(t *testing.T) {
+		opts := buildCreationOptions(all, shadowDefault, schemaWith(), nil, nil)
+		if shadow, _ := opts.option("shadowAccount"); shadow.Default || shadow.Available {
+			t.Errorf("shadowAccount = %+v", shadow)
+		}
+	})
+
+	t.Run("only the default classes are ticked", func(t *testing.T) {
+		opts := buildCreationOptions(all, shadowDefault, schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount"), testDomain, nil)
 		for _, c := range opts.Classes {
 			if c.Default != (c.Name == "shadowAccount") {
 				t.Errorf("%s default = %v", c.Name, c.Default)
@@ -73,10 +92,10 @@ func TestBuildCreationOptions(t *testing.T) {
 func TestPrepare(t *testing.T) {
 	opts := buildCreationOptions(
 		[]string{"inetOrgPerson", "posixAccount", "shadowAccount", "ldapPublicKey", "sambaSamAccount"},
-		schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount"), testDomain, nil)
+		shadowDefault, schemaWith("shadowAccount", "ldapPublicKey", "sambaSamAccount"), testDomain, nil)
 	noSchema := buildCreationOptions(
 		[]string{"inetOrgPerson", "posixAccount", "shadowAccount", "ldapPublicKey"},
-		schemaWith("shadowAccount"), nil, nil)
+		shadowDefault, schemaWith("shadowAccount"), nil, nil)
 
 	tests := []struct {
 		name    string

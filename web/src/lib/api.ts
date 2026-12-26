@@ -843,6 +843,7 @@ export const ConfigResponseSchema = z.object({
     publicUrl: ConfigValueSchema,
     modules: ConfigValueSchema,
     usersObjects: ConfigValueSchema,
+    usersDefaultObjects: ConfigValueSchema,
     groupsObjects: ConfigValueSchema,
   }),
   // Probed from the directory, not configured — no env var behind these.

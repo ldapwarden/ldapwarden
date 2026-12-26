@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -83,6 +84,58 @@ type Collection struct {
 	// ObjectClasses are the classes an entry is created with, and for people and
 	// groups decide which sections the detail page shows.
 	ObjectClasses []string `yaml:"objectClasses" json:"objectClasses"`
+	// DefaultObjectClasses are, for people only, the classes ticked on a new
+	// account: a subset of ObjectClasses, so a class can stay editable on the
+	// accounts that have it without new ones getting it. Left out (nil), it is
+	// shadowAccount when that is managed; an empty list means none.
+	DefaultObjectClasses []string `yaml:"defaultObjectClasses" json:"defaultObjectClasses,omitempty"`
+}
+
+// basePeopleClasses are on every account the app creates, listed or not.
+var basePeopleClasses = []string{"inetOrgPerson", "posixAccount"}
+
+// defaultablePeopleClasses can be put on an account nobody chose them for.
+// ldapPublicKey cannot: it requires a key, so every creation that did not bring
+// one would be refused.
+var defaultablePeopleClasses = []string{"shadowAccount", "sambaSamAccount"}
+
+func hasClass(classes []string, class string) bool {
+	return slices.ContainsFunc(classes, func(c string) bool { return strings.EqualFold(c, class) })
+}
+
+// settleDefaultClasses checks the default classes of every collection and
+// completes those of people.
+func settleDefaultClasses(collections []Collection) error {
+	var errs []error
+	for i := range collections {
+		c := &collections[i]
+		if c.Kind != KindPeople {
+			if c.DefaultObjectClasses != nil {
+				errs = append(errs, fmt.Errorf("collection %q: default object classes are for kind people only; the others are created with their objectClasses", c.Key))
+			}
+			continue
+		}
+		requested := c.DefaultObjectClasses
+		if requested == nil && hasClass(c.ObjectClasses, "shadowAccount") {
+			requested = []string{"shadowAccount"}
+		}
+		settled := slices.Clone(basePeopleClasses)
+		for _, class := range requested {
+			switch {
+			case hasClass(settled, class):
+			case strings.EqualFold(class, "ldapPublicKey"):
+				errs = append(errs, errors.New("ldapPublicKey cannot be a default class of new accounts: it requires an SSH key"))
+			case !hasClass(defaultablePeopleClasses, class):
+				errs = append(errs, fmt.Errorf("%s cannot be a default class of new accounts (possible: %s)", class, strings.Join(defaultablePeopleClasses, ", ")))
+			case !hasClass(c.ObjectClasses, class):
+				errs = append(errs, fmt.Errorf("%s is a default class of new accounts but is not among the object classes managed for people", class))
+			default:
+				settled = append(settled, class)
+			}
+		}
+		c.DefaultObjectClasses = settled
+	}
+	return errors.Join(errs...)
 }
 
 // collectionsFileVar names the file that defines the collections.
@@ -92,7 +145,7 @@ const collectionsFileVar = "LDAPWARDEN_COLLECTIONS_FILE"
 // both is refused, as for secrets: whichever won, the other would be a value
 // the operator believes is in use and is not.
 var legacyCollectionVars = []string{
-	"LDAPWARDEN_MODULES", "LDAPWARDEN_USERS_OBJECTS", "LDAPWARDEN_GROUPS_OBJECTS",
+	"LDAPWARDEN_MODULES", "LDAPWARDEN_USERS_OBJECTS", "LDAPWARDEN_USERS_DEFAULT_OBJECTS", "LDAPWARDEN_GROUPS_OBJECTS",
 	"LDAP_USER_OU", "LDAP_GROUP_OU", "LDAP_SUDOERS_OU", "LDAP_PPOLICY_OU", "LDAP_NETGROUP_OU",
 	"LDAP_SERVICES_OU", "LDAP_HOSTS_OU",
 }
@@ -108,6 +161,9 @@ func loadCollections(cfg *Config) error {
 	if path == "" {
 		// Derived from Modules, so Modules stays as the operator wrote it.
 		cfg.App.Collections = deriveCollections(cfg)
+		if err := settleDefaultClasses(cfg.App.Collections); err != nil {
+			return fmt.Errorf("LDAPWARDEN_USERS_DEFAULT_OBJECTS: %w", err)
+		}
 		applyCollections(cfg, false)
 		return nil
 	}
@@ -136,6 +192,9 @@ func loadCollections(cfg *Config) error {
 		return fmt.Errorf("%s: %s: %w", collectionsFileVar, path, err)
 	}
 	cfg.App.Collections = withDefaults(file.Collections)
+	if err := settleDefaultClasses(cfg.App.Collections); err != nil {
+		return fmt.Errorf("%s: %s: %w", collectionsFileVar, path, err)
+	}
 	applyCollections(cfg, true)
 	return nil
 }
@@ -163,12 +222,16 @@ func deriveCollections(cfg *Config) []Collection {
 		if !slices.Contains(cfg.App.Modules, kindModules[kind]) {
 			continue
 		}
-		out = append(out, Collection{
+		collection := Collection{
 			Key:           string(kind),
 			Kind:          kind,
 			Base:          bases[kind],
 			ObjectClasses: classes[kind],
-		})
+		}
+		if kind == KindPeople {
+			collection.DefaultObjectClasses = cfg.App.UsersDefaultObjects
+		}
+		out = append(out, collection)
 	}
 	return withDefaults(out)
 }
@@ -235,6 +298,7 @@ func applyCollections(cfg *Config, writeModules bool) {
 		case KindPeople:
 			cfg.LDAP.UserOU = c.Base
 			cfg.App.UsersObjects = c.ObjectClasses
+			cfg.App.UsersDefaultObjects = c.DefaultObjectClasses
 		case KindGroups:
 			cfg.LDAP.GroupOU = c.Base
 			cfg.App.GroupsObjects = c.ObjectClasses

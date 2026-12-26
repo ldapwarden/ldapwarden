@@ -151,7 +151,9 @@ MVP implemented with:
 - **A new account's classes are settled server-side, with what they require.**
   `UserCreationOptions.Prepare` (`internal/ldap/user_classes.go`) is the only way a
   create or an import row gets its `objectClasses`: the base pair plus options that
-  are configured *and* in the schema, refusing anything else. A class's MUST
+  are configured *and* in the schema, refusing anything else. Which options apply
+  when nobody says is `UsersDefaultObjects`, settled in `internal/config/collections.go`.
+  A class's MUST
   attributes go on the same Add (`sshPublicKey`, the derived `sambaSID`), never in
   a follow-up modify that could leave the entry half-made. `posixAccount` stays
   mandatory for now — the README roadmap tracks making it optional.

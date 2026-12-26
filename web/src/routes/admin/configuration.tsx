@@ -252,6 +252,11 @@ function ConfigurationPage() {
                 description="LDAP objectClasses for users"
               />
               <ConfigField
+                label="Default Classes of New Users"
+                config={config!.app.usersDefaultObjects}
+                description="objectClasses ticked when creating a user"
+              />
+              <ConfigField
                 label="Groups Objects"
                 config={config!.app.groupsObjects}
                 description="LDAP objectClasses for groups"

@@ -78,7 +78,7 @@ func (s *Server) handleImportUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The same classes as the creation form, read once for the whole file.
-	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects, s.config.App.UsersDefaultObjects)
 	if err != nil {
 		writeServerError(w, r, "read user creation options", err)
 		return

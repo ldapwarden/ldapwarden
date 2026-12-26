@@ -54,13 +54,17 @@ type AppConfig struct {
 	// Collections are the tabs: LDAPWARDEN_COLLECTIONS_FILE, or derived from
 	// Modules and the LDAP_*_OU settings. Modules and the OUs are written back
 	// from them, so both views always agree. See collections.go.
-	Collections       []Collection
-	UsersObjects      []string // LDAP objectClasses for users
-	GroupsObjects     []string // LDAP objectClasses for groups
-	AuditNotifyEmails []string // Recipients for per-change audit emails (empty disables the feature)
-	TrustedProxies    []string // CIDR list of reverse proxies allowed to set X-Forwarded-For / X-Real-IP (empty = headers ignored)
-	CORSOrigins       []string // Origins allowed by the CORS middleware. "*" is refused outside dev because the API uses credentialed requests.
-	DevMode           bool     // When true, skips ValidateSecrets — only intended for the bundled docker-compose stack
+	Collections  []Collection
+	UsersObjects []string // LDAP objectClasses for users
+	// UsersDefaultObjects are the classes a new account gets when nobody says
+	// otherwise: the base ones and those of UsersObjects ticked to begin with.
+	// Settled by loadCollections, so it is always the complete list.
+	UsersDefaultObjects []string
+	GroupsObjects       []string // LDAP objectClasses for groups
+	AuditNotifyEmails   []string // Recipients for per-change audit emails (empty disables the feature)
+	TrustedProxies      []string // CIDR list of reverse proxies allowed to set X-Forwarded-For / X-Real-IP (empty = headers ignored)
+	CORSOrigins         []string // Origins allowed by the CORS middleware. "*" is refused outside dev because the API uses credentialed requests.
+	DevMode             bool     // When true, skips ValidateSecrets — only intended for the bundled docker-compose stack
 }
 
 type MailConfig struct {
@@ -202,16 +206,17 @@ func Load() (*Config, error) {
 			TTL:    getEnvDuration("SESSION_TTL", 24*time.Hour),
 		},
 		App: AppConfig{
-			AdminGroup:        getEnv("LDAPWARDEN_ADMIN_GROUP", "admins"),
-			Organization:      getEnv("LDAPWARDEN_ORGANIZATION", "Example Organization"),
-			PublicURL:         getEnv("LDAPWARDEN_PUBLIC_URL", "http://localhost:8000"),
-			Modules:           getEnvStringSlice("LDAPWARDEN_MODULES", []string{"users", "groups", "sudo", "policies", "netgroups"}),
-			UsersObjects:      getEnvStringSlice("LDAPWARDEN_USERS_OBJECTS", []string{"inetOrgPerson", "posixAccount", "ldapPublicKey", "shadowAccount"}),
-			GroupsObjects:     getEnvStringSlice("LDAPWARDEN_GROUPS_OBJECTS", []string{"posixGroup"}),
-			AuditNotifyEmails: getEnvStringSlice("LDAPWARDEN_AUDIT_NOTIFY_EMAILS", nil),
-			TrustedProxies:    getEnvStringSlice("LDAPWARDEN_TRUSTED_PROXIES", nil),
-			CORSOrigins:       getEnvStringSlice("LDAPWARDEN_CORS_ORIGINS", []string{"http://localhost:5173", "http://localhost:3000"}),
-			DevMode:           getEnvBool("LDAPWARDEN_DEV_MODE", false),
+			AdminGroup:          getEnv("LDAPWARDEN_ADMIN_GROUP", "admins"),
+			Organization:        getEnv("LDAPWARDEN_ORGANIZATION", "Example Organization"),
+			PublicURL:           getEnv("LDAPWARDEN_PUBLIC_URL", "http://localhost:8000"),
+			Modules:             getEnvStringSlice("LDAPWARDEN_MODULES", []string{"users", "groups", "sudo", "policies", "netgroups"}),
+			UsersObjects:        getEnvStringSlice("LDAPWARDEN_USERS_OBJECTS", []string{"inetOrgPerson", "posixAccount", "ldapPublicKey", "shadowAccount"}),
+			UsersDefaultObjects: getEnvStringSlice("LDAPWARDEN_USERS_DEFAULT_OBJECTS", nil),
+			GroupsObjects:       getEnvStringSlice("LDAPWARDEN_GROUPS_OBJECTS", []string{"posixGroup"}),
+			AuditNotifyEmails:   getEnvStringSlice("LDAPWARDEN_AUDIT_NOTIFY_EMAILS", nil),
+			TrustedProxies:      getEnvStringSlice("LDAPWARDEN_TRUSTED_PROXIES", nil),
+			CORSOrigins:         getEnvStringSlice("LDAPWARDEN_CORS_ORIGINS", []string{"http://localhost:5173", "http://localhost:3000"}),
+			DevMode:             getEnvBool("LDAPWARDEN_DEV_MODE", false),
 		},
 		Mail: MailConfig{
 			Host:     getEnv("MAIL_HOST", "localhost"),

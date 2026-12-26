@@ -106,6 +106,38 @@ func TestIntegration_UserClasses_ReadonlyCannotReadOptions(t *testing.T) {
 	}
 }
 
+// shadowAccount can stay managed without new accounts getting it: offered,
+// unticked, and absent from an account created without saying.
+func TestIntegration_UserClasses_ManagedButNotDefault(t *testing.T) {
+	t.Setenv("LDAPWARDEN_USERS_OBJECTS", "inetOrgPerson,posixAccount,shadowAccount")
+	t.Setenv("LDAPWARDEN_USERS_DEFAULT_OBJECTS", "inetOrgPerson,posixAccount")
+	env := setupTestServer(t)
+	token := loginAs(t, env, "admin", "admin123").Token
+
+	shadow, ok := classOption(creationOptions(t, env, token), "shadowAccount")
+	if !ok || !shadow.Available || shadow.Default {
+		t.Errorf("shadowAccount = %+v, want offered and unticked", shadow)
+	}
+	for _, tc := range []struct {
+		name  string
+		extra map[string]any
+		want  bool
+	}{
+		{"unsaid", map[string]any{}, false},
+		{"asked for", map[string]any{"objectClasses": []string{"shadowAccount"}}, true},
+	} {
+		status, body := createUserWith(t, env, token, tc.extra)
+		if status != http.StatusCreated {
+			t.Fatalf("%s: status %d body %s", tc.name, status, body)
+		}
+		var user ldap.User
+		_ = json.Unmarshal(body, &user)
+		if hasClass(user, "shadowAccount") != tc.want {
+			t.Errorf("%s: objectClasses = %v, want shadowAccount %v", tc.name, user.ObjectClasses, tc.want)
+		}
+	}
+}
+
 func TestIntegration_UserClasses_UntickedShadow(t *testing.T) {
 	t.Setenv("LDAPWARDEN_USERS_OBJECTS", "inetOrgPerson,posixAccount,shadowAccount")
 	env := setupTestServer(t)

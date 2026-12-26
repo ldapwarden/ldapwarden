@@ -142,7 +142,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 
 	// Which classes the account gets, and whether what they require came with
 	// them. Settled before the audit row, which records the result.
-	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects, s.config.App.UsersDefaultObjects)
 	if err != nil {
 		writeServerError(w, r, "read user creation options", err)
 		return
@@ -200,7 +200,7 @@ func newUserWarnings(req ldap.CreateUserRequest) []string {
 // handleUserCreationOptions tells the creation form which optional classes it
 // may offer, and why not the others.
 func (s *Server) handleUserCreationOptions(w http.ResponseWriter, r *http.Request) {
-	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects)
+	options, err := s.ldapClient.UserCreationOptions(s.config.App.UsersObjects, s.config.App.UsersDefaultObjects)
 	if err != nil {
 		writeServerError(w, r, "read user creation options", err)
 		return

@@ -43,8 +43,8 @@ const defaultSambaAcctFlags = "[U          ]"
 // UserClassOption is one optional class, as the creation form offers it.
 type UserClassOption struct {
 	Name string `json:"name"`
-	// Default is whether the form ticks it to begin with: only for a class
-	// that asks nothing of the operator.
+	// Default is whether a new account gets it unless told otherwise, as
+	// configured (config.AppConfig.UsersDefaultObjects).
 	Default   bool   `json:"default"`
 	Available bool   `json:"available"`
 	Reason    string `json:"reason,omitempty"`
@@ -81,8 +81,9 @@ var (
 
 // UserCreationOptions reads what the creation form may offer: the classes
 // managed for people (LDAPWARDEN_USERS_OBJECTS, or the people collection),
-// checked against the directory's schema, and the Samba domain.
-func (c *Client) UserCreationOptions(managed []string) (*UserCreationOptions, error) {
+// checked against the directory's schema, and the Samba domain. defaults are
+// those of them a new account gets unless told otherwise.
+func (c *Client) UserCreationOptions(managed, defaults []string) (*UserCreationOptions, error) {
 	schema, err := c.GetSchema()
 	if err != nil {
 		return nil, fmt.Errorf("read schema: %w", err)
@@ -92,16 +93,16 @@ func (c *Client) UserCreationOptions(managed []string) (*UserCreationOptions, er
 	if containsFold(managed, "sambaSamAccount") {
 		domain, domainErr = c.SambaDomain()
 	}
-	return buildCreationOptions(managed, schema, domain, domainErr), nil
+	return buildCreationOptions(managed, defaults, schema, domain, domainErr), nil
 }
 
-func buildCreationOptions(managed []string, schema *Schema, domain *SambaDomain, domainErr error) *UserCreationOptions {
+func buildCreationOptions(managed, defaults []string, schema *Schema, domain *SambaDomain, domainErr error) *UserCreationOptions {
 	opts := &UserCreationOptions{Classes: []UserClassOption{}}
 	for _, name := range optionalUserClasses {
 		if !containsFold(managed, name) {
 			continue
 		}
-		option := UserClassOption{Name: name, Available: true, Default: name == "shadowAccount"}
+		option := UserClassOption{Name: name, Available: true, Default: containsFold(defaults, name)}
 		switch {
 		case schema != nil && !schemaHas(schema, name):
 			option.Available, option.Reason = false, ClassReasonNotInSchema

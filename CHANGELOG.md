@@ -15,6 +15,11 @@ of it.
   groups carrying a class whose tab the configuration hides (`shadowAccount` left
   out of `LDAPWARDEN_USERS_OBJECTS`, say) are reported as `hidden_object_class`;
   those with a class the app has no form for, as `unsupported_object_class`.
+- **Choose the classes new accounts get by default.**
+  `LDAPWARDEN_USERS_DEFAULT_OBJECTS` (`defaultObjectClasses` in a collections file)
+  says which of the managed classes are ticked at creation, so `shadowAccount` can
+  stay editable on existing accounts without new ones getting it. Unset, nothing
+  changes.
 
 ## 2026.12.24.155649 — 2026-12-24
 

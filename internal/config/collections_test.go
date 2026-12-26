@@ -133,3 +133,67 @@ func TestCollectionsExampleFileLoads(t *testing.T) {
 		t.Errorf("collections = %d, want 7", len(cfg.App.Collections))
 	}
 }
+
+func TestUsersDefaultObjects(t *testing.T) {
+	cases := []struct {
+		name, objects, defaults string
+		want                    []string
+		wantErr                 string
+	}{
+		{name: "unset, shadow managed", want: []string{"inetOrgPerson", "posixAccount", "shadowAccount"}},
+		{name: "unset, shadow not managed", objects: "inetOrgPerson,posixAccount", want: []string{"inetOrgPerson", "posixAccount"}},
+		{name: "managed but not default", defaults: "inetOrgPerson,posixAccount", want: []string{"inetOrgPerson", "posixAccount"}},
+		{name: "samba", objects: "inetOrgPerson,posixAccount,shadowAccount,sambaSamAccount", defaults: "sambaSamAccount",
+			want: []string{"inetOrgPerson", "posixAccount", "sambaSamAccount"}},
+		{name: "not managed", objects: "inetOrgPerson,posixAccount", defaults: "shadowAccount", wantErr: "not among"},
+		{name: "needs a key", defaults: "ldapPublicKey", wantErr: "requires an SSH key"},
+		{name: "unknown", defaults: "eduPerson", wantErr: "cannot be a default"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			clearCollectionEnv(t)
+			t.Setenv("LDAPWARDEN_USERS_OBJECTS", c.objects)
+			t.Setenv("LDAPWARDEN_USERS_DEFAULT_OBJECTS", c.defaults)
+			cfg, err := Load()
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Fatalf("Load error = %v, want one mentioning %q", err, c.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if !slices.Equal(cfg.App.UsersDefaultObjects, c.want) {
+				t.Errorf("defaults = %v, want %v", cfg.App.UsersDefaultObjects, c.want)
+			}
+		})
+	}
+}
+
+func TestCollectionsFileDefaultObjectClasses(t *testing.T) {
+	const people = "collections: [{key: people, kind: people, base: ou=People, objectClasses: [inetOrgPerson, posixAccount, shadowAccount]"
+	for _, c := range []struct{ name, body, want, wantErr string }{
+		{"left out", people + "}]", "inetOrgPerson,posixAccount,shadowAccount", ""},
+		{"empty list means none", people + ", defaultObjectClasses: []}]", "inetOrgPerson,posixAccount", ""},
+		{"on another kind", "collections: [{key: hosts, kind: hosts, base: ou=hosts, defaultObjectClasses: [device]}]", "", "people only"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clearCollectionEnv(t)
+			t.Setenv(collectionsFileVar, writeCollections(t, c.body))
+			cfg, err := Load()
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Fatalf("Load error = %v, want one mentioning %q", err, c.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got := strings.Join(cfg.App.UsersDefaultObjects, ","); got != c.want {
+				t.Errorf("defaults = %s, want %s", got, c.want)
+			}
+		})
+	}
+}

@@ -435,7 +435,8 @@ The optional object classes a new account may be created with: those configured
 for people (`LDAPWARDEN_USERS_OBJECTS` or the people collection) that the app knows
 how to fill in. Each says whether the directory can take it, and if not, why
 (`not_in_schema`, `no_samba_domain`, `several_samba_domains`). `default` marks the
-ones ticked to begin with — only those that require nothing. `sambaDomain` is the
+ones a new account gets unless told otherwise (`LDAPWARDEN_USERS_DEFAULT_OBJECTS`, or
+`defaultObjectClasses` of the people collection; `shadowAccount` if unset). `sambaDomain` is the
 domain new Samba SIDs are derived from, when `sambaSamAccount` is offered.
 
 ```json

@@ -87,14 +87,15 @@ type SessionConfigResponse struct {
 }
 
 type AppConfigResponse struct {
-	AdminGroup        ConfigValue `json:"adminGroup"`
-	Organization      ConfigValue `json:"organization"`
-	PublicURL         ConfigValue `json:"publicUrl"`
-	Modules           ConfigValue `json:"modules"`
-	UsersObjects      ConfigValue `json:"usersObjects"`
-	GroupsObjects     ConfigValue `json:"groupsObjects"`
-	AuditNotifyEmails ConfigValue `json:"auditNotifyEmails"`
-	TrustedProxies    ConfigValue `json:"trustedProxies"`
+	AdminGroup          ConfigValue `json:"adminGroup"`
+	Organization        ConfigValue `json:"organization"`
+	PublicURL           ConfigValue `json:"publicUrl"`
+	Modules             ConfigValue `json:"modules"`
+	UsersObjects        ConfigValue `json:"usersObjects"`
+	UsersDefaultObjects ConfigValue `json:"usersDefaultObjects"`
+	GroupsObjects       ConfigValue `json:"groupsObjects"`
+	AuditNotifyEmails   ConfigValue `json:"auditNotifyEmails"`
+	TrustedProxies      ConfigValue `json:"trustedProxies"`
 }
 
 type MailConfigResponse struct {
@@ -157,14 +158,15 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			TTL: getConfigValue("SESSION_TTL", cfg.Session.TTL.String(), "24h0m0s"),
 		},
 		App: AppConfigResponse{
-			AdminGroup:        getConfigValue("LDAPWARDEN_ADMIN_GROUP", cfg.App.AdminGroup, "admins"),
-			Organization:      getConfigValue("LDAPWARDEN_ORGANIZATION", cfg.App.Organization, "Example Organization"),
-			PublicURL:         getConfigValue("LDAPWARDEN_PUBLIC_URL", cfg.App.PublicURL, "http://localhost:8000"),
-			Modules:           getConfigValue("LDAPWARDEN_MODULES", cfg.App.Modules, []string{"users", "groups", "sudo", "policies", "netgroups"}),
-			UsersObjects:      getConfigValue("LDAPWARDEN_USERS_OBJECTS", cfg.App.UsersObjects, []string{"inetOrgPerson", "posixAccount", "ldapPublicKey"}),
-			GroupsObjects:     getConfigValue("LDAPWARDEN_GROUPS_OBJECTS", cfg.App.GroupsObjects, []string{"posixGroup"}),
-			AuditNotifyEmails: getConfigValue("LDAPWARDEN_AUDIT_NOTIFY_EMAILS", cfg.App.AuditNotifyEmails, []string(nil)),
-			TrustedProxies:    getConfigValue("LDAPWARDEN_TRUSTED_PROXIES", cfg.App.TrustedProxies, []string(nil)),
+			AdminGroup:          getConfigValue("LDAPWARDEN_ADMIN_GROUP", cfg.App.AdminGroup, "admins"),
+			Organization:        getConfigValue("LDAPWARDEN_ORGANIZATION", cfg.App.Organization, "Example Organization"),
+			PublicURL:           getConfigValue("LDAPWARDEN_PUBLIC_URL", cfg.App.PublicURL, "http://localhost:8000"),
+			Modules:             getConfigValue("LDAPWARDEN_MODULES", cfg.App.Modules, []string{"users", "groups", "sudo", "policies", "netgroups"}),
+			UsersObjects:        getConfigValue("LDAPWARDEN_USERS_OBJECTS", cfg.App.UsersObjects, []string{"inetOrgPerson", "posixAccount", "ldapPublicKey"}),
+			UsersDefaultObjects: getConfigValue("LDAPWARDEN_USERS_DEFAULT_OBJECTS", cfg.App.UsersDefaultObjects, []string{"inetOrgPerson", "posixAccount", "shadowAccount"}),
+			GroupsObjects:       getConfigValue("LDAPWARDEN_GROUPS_OBJECTS", cfg.App.GroupsObjects, []string{"posixGroup"}),
+			AuditNotifyEmails:   getConfigValue("LDAPWARDEN_AUDIT_NOTIFY_EMAILS", cfg.App.AuditNotifyEmails, []string(nil)),
+			TrustedProxies:      getConfigValue("LDAPWARDEN_TRUSTED_PROXIES", cfg.App.TrustedProxies, []string(nil)),
 		},
 		Capabilities: CapabilitiesResponse{
 			ScheduledExpirySupported: s.ldapClient.Capabilities().ScheduledExpiry,

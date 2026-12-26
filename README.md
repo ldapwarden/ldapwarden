@@ -282,6 +282,7 @@ it: the browser has to come back through the Vite proxy.
 | `LDAPWARDEN_PUBLIC_URL` | Public URL (for password reset links) | `http://localhost:8000` |
 | `LDAPWARDEN_MODULES` | Comma-separated list of enabled modules (tabs) | `users,groups,sudo,policies,netgroups` |
 | `LDAPWARDEN_USERS_OBJECTS` | LDAP objectClasses for users | `inetOrgPerson,posixAccount,ldapPublicKey,shadowAccount` |
+| `LDAPWARDEN_USERS_DEFAULT_OBJECTS` | Classes a new user gets unless told otherwise, among those above | `inetOrgPerson,posixAccount`, plus `shadowAccount` when managed |
 | `LDAPWARDEN_GROUPS_OBJECTS` | LDAP objectClasses for groups | `posixGroup` |
 | `LDAPWARDEN_AUDIT_NOTIFY_EMAILS` | Comma-separated recipients that receive an email for every UI modification (audit/traceability). Empty disables. | (empty) |
 | `LDAPWARDEN_TRUSTED_PROXIES` | Comma-separated CIDR list of reverse proxies allowed to set `X-Forwarded-For` / `X-Real-IP`. Empty disables forwarded-header support. | (empty) |
@@ -435,7 +436,7 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 - `posixAccount` — POSIX tab (UID, GID, shell, home directory)
 - `ldapPublicKey` — SSH Keys tab
 - `shadowAccount` — Shadow tab (Unix password aging read by PAM/SSSD). New
-  accounts get the class only when it is listed here; leave it out and neither
+  accounts can get the class only when it is listed here; leave it out and neither
   the tab nor the class appears on accounts created from then on (existing
   entries keep theirs; the directory hygiene report lists them)
 - `sambaSamAccount` — Samba tab (Windows/Samba integration)
@@ -446,11 +447,25 @@ requires:
 
 | Class | Ticked by default | Comes with |
 |-------|-------------------|------------|
-| `shadowAccount` | yes | nothing |
+| `shadowAccount` | yes, unless configured otherwise | nothing |
 | `ldapPublicKey` | no | at least one SSH public key (`sshPublicKey` is mandatory in the class) |
 | `sambaSamAccount` | no | a `sambaSID` derived as `<domain SID>-<2 × uidNumber + RID base>`, Samba's algorithmic mapping; flags default to `[U          ]` |
 
-A class listed here but missing from the directory's schema is shown and
+**`LDAPWARDEN_USERS_DEFAULT_OBJECTS`** changes what is ticked, for the form, the
+CSV import and API calls that do not send `objectClasses`. To keep the Shadow tab
+for the accounts that have the class without giving it to new ones:
+
+```bash
+LDAPWARDEN_USERS_OBJECTS=inetOrgPerson,posixAccount,ldapPublicKey,shadowAccount
+LDAPWARDEN_USERS_DEFAULT_OBJECTS=inetOrgPerson,posixAccount
+```
+
+`shadowAccount` and `sambaSamAccount` can be defaults, provided they are in
+`LDAPWARDEN_USERS_OBJECTS`; `ldapPublicKey` cannot, since it requires a key.
+Anything else is refused at startup. In a collections file, it is
+`defaultObjectClasses` on the `people` collection.
+
+A class listed in `LDAPWARDEN_USERS_OBJECTS` but missing from the directory's schema is shown and
 disabled, with the reason — the bundled stack, for one, loads neither the
 openssh-lpk nor the Samba schema. `sambaSamAccount` also needs a domain: the one
 `sambaDomain` entry, or `LDAP_SAMBA_DOMAIN_SID`. The API refuses any other class at
