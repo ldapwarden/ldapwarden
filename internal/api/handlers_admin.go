@@ -126,7 +126,7 @@ type OIDCConfigResponse struct {
 
 type ConfigValue struct {
 	Value  interface{} `json:"value"`
-	Source string      `json:"source"` // "env", "file" (a secret read from <VAR>_FILE) or "default"
+	Source string      `json:"source"` // "env", "file" (a secret read from <VAR>_FILE, or the collections file) or "default"
 	EnvVar string      `json:"envVar,omitempty"`
 }
 
@@ -145,13 +145,13 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			URL:             getConfigValue("LDAP_URL", cfg.LDAP.URL, "ldap://localhost:389"),
 			BaseDN:          getConfigValue("LDAP_BASE_DN", cfg.LDAP.BaseDN, "dc=example,dc=org"),
 			BindDN:          getConfigValue("LDAP_BIND_DN", cfg.LDAP.BindDN, "cn=admin,dc=example,dc=org"),
-			UserOU:          getConfigValue("LDAP_USER_OU", cfg.LDAP.UserOU, "ou=People"),
-			GroupOU:         getConfigValue("LDAP_GROUP_OU", cfg.LDAP.GroupOU, "ou=Groups"),
-			SudoersOU:       getConfigValue("LDAP_SUDOERS_OU", cfg.LDAP.SudoersOU, "ou=sudoers"),
-			PpolicyOU:       getConfigValue("LDAP_PPOLICY_OU", cfg.LDAP.PpolicyOU, "ou=policies"),
-			NetgroupOU:      getConfigValue("LDAP_NETGROUP_OU", cfg.LDAP.NetgroupOU, "ou=netgroups"),
-			ServiceOUs:      getConfigValue("LDAP_SERVICES_OU", append([]string{}, cfg.LDAP.ServiceOUs...), []string{}),
-			HostOUs:         getConfigValue("LDAP_HOSTS_OU", append([]string{}, cfg.LDAP.HostOUs...), []string{}),
+			UserOU:          collectionConfigValue(cfg, config.KindPeople, "LDAP_USER_OU", cfg.LDAP.UserOU),
+			GroupOU:         collectionConfigValue(cfg, config.KindGroups, "LDAP_GROUP_OU", cfg.LDAP.GroupOU),
+			SudoersOU:       collectionConfigValue(cfg, config.KindSudo, "LDAP_SUDOERS_OU", cfg.LDAP.SudoersOU),
+			PpolicyOU:       collectionConfigValue(cfg, config.KindPolicies, "LDAP_PPOLICY_OU", cfg.LDAP.PpolicyOU),
+			NetgroupOU:      collectionConfigValue(cfg, config.KindNetgroups, "LDAP_NETGROUP_OU", cfg.LDAP.NetgroupOU),
+			ServiceOUs:      collectionConfigValue(cfg, config.KindServices, "LDAP_SERVICES_OU", append([]string{}, cfg.LDAP.ServiceOUs...)),
+			HostOUs:         collectionConfigValue(cfg, config.KindHosts, "LDAP_HOSTS_OU", append([]string{}, cfg.LDAP.HostOUs...)),
 			DefaultPolicyDN: getConfigValue("LDAP_DEFAULT_POLICY_DN", cfg.LDAP.DefaultPolicyDN, ""),
 			SambaDomainSID:  getConfigValue("LDAP_SAMBA_DOMAIN_SID", cfg.LDAP.SambaDomainSID, ""),
 			MinUID:          getConfigValue("LDAP_MIN_UID", cfg.LDAP.MinUID, 1000),
@@ -169,10 +169,10 @@ func (s *Server) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 			AdminGroup:          getConfigValue("LDAPWARDEN_ADMIN_GROUP", cfg.App.AdminGroup, "admins"),
 			Organization:        getConfigValue("LDAPWARDEN_ORGANIZATION", cfg.App.Organization, "Example Organization"),
 			PublicURL:           getConfigValue("LDAPWARDEN_PUBLIC_URL", cfg.App.PublicURL, "http://localhost:8000"),
-			Modules:             getConfigValue("LDAPWARDEN_MODULES", cfg.App.Modules, []string{"users", "groups", "sudo", "policies", "netgroups"}),
-			UsersObjects:        getConfigValue("LDAPWARDEN_USERS_OBJECTS", cfg.App.UsersObjects, []string{"inetOrgPerson", "posixAccount", "ldapPublicKey"}),
-			UsersDefaultObjects: getConfigValue("LDAPWARDEN_USERS_DEFAULT_OBJECTS", cfg.App.UsersDefaultObjects, []string{"inetOrgPerson", "posixAccount", "shadowAccount"}),
-			GroupsObjects:       getConfigValue("LDAPWARDEN_GROUPS_OBJECTS", cfg.App.GroupsObjects, []string{"posixGroup"}),
+			Modules:             collectionConfigValue(cfg, "", "LDAPWARDEN_MODULES", cfg.App.Modules),
+			UsersObjects:        collectionConfigValue(cfg, config.KindPeople, "LDAPWARDEN_USERS_OBJECTS", cfg.App.UsersObjects),
+			UsersDefaultObjects: collectionConfigValue(cfg, config.KindPeople, "LDAPWARDEN_USERS_DEFAULT_OBJECTS", cfg.App.UsersDefaultObjects),
+			GroupsObjects:       collectionConfigValue(cfg, config.KindGroups, "LDAPWARDEN_GROUPS_OBJECTS", cfg.App.GroupsObjects),
 			AuditNotifyEmails:   getConfigValue("LDAPWARDEN_AUDIT_NOTIFY_EMAILS", cfg.App.AuditNotifyEmails, []string(nil)),
 			TrustedProxies:      getConfigValue("LDAPWARDEN_TRUSTED_PROXIES", cfg.App.TrustedProxies, []string(nil)),
 		},
@@ -217,6 +217,17 @@ func getConfigValue(envVar string, currentValue interface{}, defaultValue interf
 		Source: source,
 		EnvVar: envVar,
 	}
+}
+
+// collectionConfigValue is getConfigValue for a setting the collections file
+// replaces: with that file in use, it is what supplied the value. A kind the file
+// does not define keeps its built-in value, so that one is still a default. An
+// empty kind stands for the module list, which the file always decides.
+func collectionConfigValue(cfg *config.Config, kind config.CollectionKind, envVar string, currentValue interface{}) ConfigValue {
+	if os.Getenv(config.CollectionsFileVar) != "" && (kind == "" || len(cfg.App.CollectionsOfKind(kind)) > 0) {
+		return ConfigValue{Value: currentValue, Source: "file", EnvVar: config.CollectionsFileVar}
+	}
+	return getConfigValue(envVar, currentValue, nil)
 }
 
 // secretSource says where a secret came from, and names the variable that set

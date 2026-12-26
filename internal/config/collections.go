@@ -138,8 +138,8 @@ func settleDefaultClasses(collections []Collection) error {
 	return errors.Join(errs...)
 }
 
-// collectionsFileVar names the file that defines the collections.
-const collectionsFileVar = "LDAPWARDEN_COLLECTIONS_FILE"
+// CollectionsFileVar names the variable that points at the file that defines the collections.
+const CollectionsFileVar = "LDAPWARDEN_COLLECTIONS_FILE"
 
 // legacyCollectionVars are the settings the collections file replaces. Setting
 // both is refused, as for secrets: whichever won, the other would be a value
@@ -157,7 +157,7 @@ var collectionKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 // fields the rest of the app reads (Modules, UserOU, ...). One description of
 // what is managed, whichever way it was given.
 func loadCollections(cfg *Config) error {
-	path := os.Getenv(collectionsFileVar)
+	path := os.Getenv(CollectionsFileVar)
 	if path == "" {
 		// Derived from Modules, so Modules stays as the operator wrote it.
 		cfg.App.Collections = deriveCollections(cfg)
@@ -175,25 +175,25 @@ func loadCollections(cfg *Config) error {
 		}
 	}
 	if len(conflicting) > 0 {
-		return fmt.Errorf("%s is set, and so is %v: the file replaces them, keep one", collectionsFileVar, conflicting)
+		return fmt.Errorf("%s is set, and so is %v: the file replaces them, keep one", CollectionsFileVar, conflicting)
 	}
 
 	data, err := os.ReadFile(path) //nolint:gosec // The path is the operator's own configuration.
 	if err != nil {
-		return fmt.Errorf("%s: %w", collectionsFileVar, err)
+		return fmt.Errorf("%s: %w", CollectionsFileVar, err)
 	}
 	var file struct {
 		Collections []Collection `yaml:"collections"`
 	}
 	if err := yaml.Unmarshal(data, &file); err != nil {
-		return fmt.Errorf("%s: %s: %w", collectionsFileVar, path, err)
+		return fmt.Errorf("%s: %s: %w", CollectionsFileVar, path, err)
 	}
 	if err := validateCollections(file.Collections); err != nil {
-		return fmt.Errorf("%s: %s: %w", collectionsFileVar, path, err)
+		return fmt.Errorf("%s: %s: %w", CollectionsFileVar, path, err)
 	}
 	cfg.App.Collections = withDefaults(file.Collections)
 	if err := settleDefaultClasses(cfg.App.Collections); err != nil {
-		return fmt.Errorf("%s: %s: %w", collectionsFileVar, path, err)
+		return fmt.Errorf("%s: %s: %w", CollectionsFileVar, path, err)
 	}
 	applyCollections(cfg, true)
 	return nil

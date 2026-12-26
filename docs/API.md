@@ -1912,7 +1912,8 @@ curl http://localhost:8000/api/admin/config \
 ```
 
 A secret read from a file reports `"source": "file"` and names the `_FILE`
-variable in `envVar`.
+variable in `envVar`. So does a value from the collections file, with
+`LDAPWARDEN_COLLECTIONS_FILE`.
 
 ### Export the Directory as LDIF
 

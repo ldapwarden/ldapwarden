@@ -803,7 +803,8 @@ export type PolicySelfTest = z.infer<typeof PolicySelfTestSchema>
 
 export const ConfigValueSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]),
-  // 'file': a secret read from the file its <VAR>_FILE variable names.
+  // 'file': a secret read from the file its <VAR>_FILE variable names, or a value
+  // from the collections file. envVar says which.
   source: z.enum(['env', 'file', 'default']),
   envVar: z.string().optional(),
 })

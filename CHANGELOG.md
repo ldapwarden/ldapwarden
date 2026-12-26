@@ -21,7 +21,8 @@ of it.
   stay editable on existing accounts without new ones getting it. Unset, nothing
   changes.
 - The configuration page shows the netgroups, services and hosts OUs, which were
-  missing next to the others.
+  missing next to the others. Values from `LDAPWARDEN_COLLECTIONS_FILE` are marked
+  as coming from a file; they were shown as defaults.
 
 ## 2026.12.24.155649 — 2026-12-24
 

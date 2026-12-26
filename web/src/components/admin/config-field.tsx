@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label'
 
 const CONFIG_SOURCE_LABELS: Record<ConfigValue['source'], string> = {
   env: 'Environment',
-  file: 'Secret file',
+  file: 'File',
   default: 'Default',
 }
 

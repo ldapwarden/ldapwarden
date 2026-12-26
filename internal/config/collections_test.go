@@ -12,7 +12,7 @@ import (
 // so a developer's own environment cannot make these tests pass or fail.
 func clearCollectionEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range append(legacyCollectionVars, collectionsFileVar) {
+	for _, v := range append(legacyCollectionVars, CollectionsFileVar) {
 		t.Setenv(v, "")
 	}
 }
@@ -56,7 +56,7 @@ func TestCollectionsDerivedFromModules(t *testing.T) {
 
 func TestCollectionsFile(t *testing.T) {
 	clearCollectionEnv(t)
-	t.Setenv(collectionsFileVar, writeCollections(t, `
+	t.Setenv(CollectionsFileVar, writeCollections(t, `
 collections:
   - key: people
     kind: people
@@ -109,7 +109,7 @@ func TestCollectionsFileRefusesConflictsAndMistakes(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			clearCollectionEnv(t)
-			t.Setenv(collectionsFileVar, writeCollections(t, c.body))
+			t.Setenv(CollectionsFileVar, writeCollections(t, c.body))
 			if c.env != "" {
 				t.Setenv(c.env, "ou=x")
 			}
@@ -124,7 +124,7 @@ func TestCollectionsFileRefusesConflictsAndMistakes(t *testing.T) {
 // The example shipped in docs/ must load: it is what operators copy.
 func TestCollectionsExampleFileLoads(t *testing.T) {
 	clearCollectionEnv(t)
-	t.Setenv(collectionsFileVar, filepath.Join("..", "..", "docs", "collections.example.yaml"))
+	t.Setenv(CollectionsFileVar, filepath.Join("..", "..", "docs", "collections.example.yaml"))
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -180,7 +180,7 @@ func TestCollectionsFileDefaultObjectClasses(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			clearCollectionEnv(t)
-			t.Setenv(collectionsFileVar, writeCollections(t, c.body))
+			t.Setenv(CollectionsFileVar, writeCollections(t, c.body))
 			cfg, err := Load()
 			if c.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
