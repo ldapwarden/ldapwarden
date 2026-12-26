@@ -176,6 +176,46 @@ func TestIntegration_DirectoryHygiene_FindsDanglingMemberUID(t *testing.T) {
 	}
 }
 
+// The report follows the configured classes: the same entry is clean while the
+// Shadow tab is shown, and reported once it is not.
+func TestIntegration_DirectoryHygiene_HiddenObjectClass(t *testing.T) {
+	for _, tc := range []struct {
+		name, objects string
+		want          bool
+	}{
+		{"shown", "inetOrgPerson,posixAccount,shadowAccount", false},
+		{"hidden", "inetOrgPerson,posixAccount", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("LDAPWARDEN_USERS_OBJECTS", tc.objects)
+			env := setupTestServer(t)
+			token := loginAs(t, env, "admin", "admin123").Token
+			resp, body := doJSON(t, env, http.MethodGet, "/api/admin/reports/hygiene", nil, token)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("status=%d body=%s", resp.StatusCode, body)
+			}
+			var report ldap.HygieneReport
+			if err := json.Unmarshal(body, &report); err != nil {
+				t.Fatalf("unmarshal: %v (body=%s)", err, body)
+			}
+			found := false
+			for _, f := range report.Findings {
+				if f.Code != ldap.HygieneHiddenClass {
+					continue
+				}
+				for _, item := range f.Items {
+					if item.Name == "jdoe" && item.Detail == "objectClass shadowAccount" {
+						found = true
+					}
+				}
+			}
+			if found != tc.want {
+				t.Errorf("jdoe's shadowAccount reported = %v, want %v: %s", found, tc.want, body)
+			}
+		})
+	}
+}
+
 // An administrator sees every live session, can end someone else's, and is
 // refused their own.
 func TestIntegration_AdminSessions(t *testing.T) {

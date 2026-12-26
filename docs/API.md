@@ -2012,8 +2012,9 @@ GET /api/admin/reports/hygiene
 
 **Required permission:** `settings:read`
 
-Cross-checks the references the directory does not keep consistent itself. Names
-are compared case-insensitively.
+Cross-checks the references the directory does not keep consistent itself, and
+lists the users and groups carrying object classes the app cannot edit. Names are
+compared case-insensitively.
 
 | Code | Severity | What |
 |------|----------|------|
@@ -2029,6 +2030,8 @@ are compared case-insensitively.
 | `duplicate_uid` | critical | One uid on two accounts — a person and a service, say |
 | `dangling_sudo_host` | info | `sudoHost` naming no host entry (only with the hosts module; addresses, networks and wildcards are skipped) |
 | `dangling_triple_host` | info | A triple's host slot naming no host entry (only with the hosts module) |
+| `hidden_object_class` | info | A user or group with a class the app has a tab for, but that is not in `LDAPWARDEN_USERS_OBJECTS` / `LDAPWARDEN_GROUPS_OBJECTS` (or the collection's `objectClasses`) |
+| `unsupported_object_class` | info | A user or group with a class the app has no form for |
 
 Sudo and netgroup checks run only when those modules are enabled (and the
 directory declares `nisNetgroup`). A collection whose base is missing is listed

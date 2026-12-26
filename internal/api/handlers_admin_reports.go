@@ -223,12 +223,15 @@ func (s *Server) handleGetPasswordReport(w http.ResponseWriter, r *http.Request)
 }
 
 // handleGetDirectoryHygiene cross-checks the references the directory does not
-// keep consistent itself.
+// keep consistent itself, and finds the object classes no page can edit.
 func (s *Server) handleGetDirectoryHygiene(w http.ResponseWriter, r *http.Request) {
 	report, err := s.ldapClient.DirectoryHygiene(time.Now(), ldap.HygieneOptions{
 		Sudo:      s.moduleEnabled("sudo"),
 		Netgroups: s.moduleEnabled("netgroups") && s.ldapClient.Capabilities().Netgroups,
 		Hosts:     s.moduleEnabled("hosts"),
+
+		UserClasses:  s.config.App.UsersObjects,
+		GroupClasses: s.config.App.GroupsObjects,
 	})
 	if err != nil {
 		writeServerError(w, r, "directory hygiene", err)

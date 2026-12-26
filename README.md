@@ -437,7 +437,7 @@ LDAP Warden allows you to customize which features are visible based on your LDA
 - `shadowAccount` — Shadow tab (Unix password aging read by PAM/SSSD). New
   accounts get the class only when it is listed here; leave it out and neither
   the tab nor the class appears on accounts created from then on (existing
-  entries keep theirs)
+  entries keep theirs; the directory hygiene report lists them)
 - `sambaSamAccount` — Samba tab (Windows/Samba integration)
 
 New accounts are always `inetOrgPerson` and `posixAccount`. The creation form

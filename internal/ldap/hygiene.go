@@ -18,6 +18,8 @@ import (
 // failure mode the app works around on every write (see the "Directory
 // Semantics" notes in CLAUDE.md); this finds the ones that got in anyway —
 // written by another tool, by ldapmodify, or before the app checked.
+//
+// It also names the entries carrying object classes no page here can edit.
 
 // Hygiene finding codes. The UI owns the sentences.
 const (
@@ -33,7 +35,42 @@ const (
 	HygieneDuplicateUID         = "duplicate_uid"
 	HygieneDanglingSudoHost     = "dangling_sudo_host"
 	HygieneDanglingTripleHost   = "dangling_triple_host"
+	// HygieneHiddenClass: a class the app has a tab for, which this deployment's
+	// configuration does not show.
+	HygieneHiddenClass = "hidden_object_class"
+	// HygieneUnsupportedClass: a class the app has no form for at all.
+	HygieneUnsupportedClass = "unsupported_object_class"
 )
+
+// The classes whose attributes the user and group pages can edit, each behind a
+// tab the configuration turns on. They mirror the tabs of
+// web/src/routes/users/$dn.tsx and web/src/routes/groups/$dn.tsx.
+var (
+	editableUserClasses  = []string{"inetOrgPerson", "posixAccount", "ldapPublicKey", "shadowAccount", "sambaSamAccount"}
+	editableGroupClasses = []string{"posixGroup", "sambaGroupMapping"}
+)
+
+// impliedClasses hold nothing of their own to edit: the superiors of
+// inetOrgPerson, which some tools write out, and the classes whose only
+// attributes are the uid and the password, always reachable.
+var impliedClasses = []string{"top", "person", "organizationalPerson", "uidObject", "simpleSecurityObject"}
+
+// uneditableClasses splits the classes of an entry that no page shows into
+// those the configuration hides and those the app does not know.
+func uneditableClasses(classes, editable, enabled []string) (hidden, unsupported []string) {
+	for _, class := range classes {
+		switch {
+		case containsFold(impliedClasses, class):
+		case !containsFold(editable, class):
+			unsupported = append(unsupported, class)
+		case !containsFold(enabled, class):
+			hidden = append(hidden, class)
+		}
+	}
+	sort.Strings(hidden)
+	sort.Strings(unsupported)
+	return hidden, unsupported
+}
 
 // HygieneOptions says which collections exist in this deployment.
 type HygieneOptions struct {
@@ -42,6 +79,10 @@ type HygieneOptions struct {
 	// Hosts is set when the deployment manages hosts: only then is a host name
 	// that matches no entry worth reporting.
 	Hosts bool
+	// UserClasses and GroupClasses are the configured object classes, which
+	// decide the tabs the user and group pages show.
+	UserClasses  []string
+	GroupClasses []string
 }
 
 // HygieneItem is one occurrence of a finding: the entry to open and the value
@@ -90,6 +131,9 @@ type hygieneUser struct {
 	// Service marks a service account: it holds a uid like a person, and that
 	// is all the checks need to know.
 	Service bool
+	// Classes is left empty for a service account: its page does not depend on
+	// the configured classes.
+	Classes []string
 }
 
 type hygieneGroup struct {
@@ -97,6 +141,7 @@ type hygieneGroup struct {
 	GIDNumber  int
 	HasGID     bool
 	MemberUIDs []string
+	Classes    []string
 }
 
 type hygieneSudoRole struct {
@@ -137,6 +182,7 @@ func (c *Client) DirectoryHygiene(now time.Time, opts HygieneOptions) (*HygieneR
 			in.users = append(in.users, hygieneUser{
 				DN: e.DN, UID: e.GetAttributeValue("uid"),
 				UIDNumber: uidNumber, GIDNumber: gidNumber, IsPosix: uerr == nil,
+				Classes: e.GetAttributeValues("objectClass"),
 			})
 		})
 	if err != nil {
@@ -152,12 +198,13 @@ func (c *Client) DirectoryHygiene(now time.Time, opts HygieneOptions) (*HygieneR
 		}
 	}
 
-	err = c.scan(c.GroupBaseDN(), "(objectClass=posixGroup)", []string{"cn", "gidNumber", "memberUid"},
+	err = c.scan(c.GroupBaseDN(), "(objectClass=posixGroup)", []string{"cn", "gidNumber", "memberUid", "objectClass"},
 		func(e *ldap.Entry) {
 			gid, gerr := strconv.Atoi(e.GetAttributeValue("gidNumber"))
 			in.groups = append(in.groups, hygieneGroup{
 				DN: e.DN, CN: e.GetAttributeValue("cn"), GIDNumber: gid, HasGID: gerr == nil,
 				MemberUIDs: e.GetAttributeValues("memberUid"),
+				Classes:    e.GetAttributeValues("objectClass"),
 			})
 		})
 	if err != nil {
@@ -466,11 +513,34 @@ func buildHygieneReport(in hygieneInput, now time.Time) *HygieneReport {
 		}
 	}
 
+	// Classes no page shows: their attributes are there, may be acted on by
+	// something else, and cannot be seen or changed from here.
+	addClasses := func(dn, name, kind string, classes, editable, enabled []string) {
+		hidden, unsupported := uneditableClasses(classes, editable, enabled)
+		if len(hidden) > 0 {
+			add(HygieneHiddenClass, SeverityInfo, HygieneItem{
+				DN: dn, Name: name, Kind: kind, Detail: "objectClass " + strings.Join(hidden, ", "),
+			})
+		}
+		if len(unsupported) > 0 {
+			add(HygieneUnsupportedClass, SeverityInfo, HygieneItem{
+				DN: dn, Name: name, Kind: kind, Detail: "objectClass " + strings.Join(unsupported, ", "),
+			})
+		}
+	}
+	for _, u := range sortedBy(in.users, func(u hygieneUser) string { return u.UID }) {
+		addClasses(u.DN, u.UID, accountKind(u), u.Classes, editableUserClasses, in.opts.UserClasses)
+	}
+	for _, g := range sortedBy(in.groups, func(g hygieneGroup) string { return g.CN }) {
+		addClasses(g.DN, g.CN, "group", g.Classes, editableGroupClasses, in.opts.GroupClasses)
+	}
+
 	order := []string{
 		HygieneDuplicateUID, HygieneDuplicateUIDNumber, HygieneDanglingSudoUser, HygieneDanglingMemberUID,
 		HygieneDanglingSudoGroup, HygieneDanglingSudoNetgroup, HygieneNetgroupWrongSide,
 		HygieneDanglingNestedNG, HygieneDuplicateGIDNumber, HygieneMissingPrimaryGroup,
 		HygieneDanglingSudoHost, HygieneDanglingTripleHost,
+		HygieneHiddenClass, HygieneUnsupportedClass,
 	}
 	for _, code := range order {
 		if f, ok := findings[code]; ok {

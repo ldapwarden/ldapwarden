@@ -132,3 +132,48 @@ func TestBuildHygieneReportServicesAndHosts(t *testing.T) {
 		t.Errorf("scanned = %+v", report.Scanned)
 	}
 }
+
+func TestBuildHygieneReportUneditableClasses(t *testing.T) {
+	in := hygieneInput{
+		opts: HygieneOptions{
+			UserClasses:  []string{"inetorgperson", "posixAccount", "eduPerson"},
+			GroupClasses: []string{"posixGroup"},
+		},
+		users: []hygieneUser{
+			// Superiors, and a difference of case, are not findings.
+			{DN: "uid=clean", UID: "clean", Classes: []string{"top", "person", "organizationalPerson", "inetOrgPerson", "PosixAccount"}},
+			{DN: "uid=shadow", UID: "shadow", Classes: []string{"inetOrgPerson", "shadowAccount", "sambaSamAccount"}},
+			// Configuring a class the app has no form for does not make it editable.
+			{DN: "uid=both", UID: "both", Classes: []string{"inetOrgPerson", "shadowAccount", "eduPerson"}},
+			{DN: "uid=svc", UID: "svc", Service: true},
+		},
+		groups: []hygieneGroup{
+			{DN: "cn=plain", CN: "plain", Classes: []string{"top", "posixGroup"}},
+			{DN: "cn=win", CN: "win", Classes: []string{"posixGroup", "sambaGroupMapping"}},
+		},
+	}
+	report := buildHygieneReport(in, time.Now())
+
+	got := map[string]string{}
+	for _, f := range report.Findings {
+		var items []string
+		for _, item := range f.Items {
+			items = append(items, item.Kind+" "+item.Name+": "+item.Detail)
+		}
+		got[f.Code] = strings.Join(items, "|")
+	}
+	want := map[string]string{
+		HygieneHiddenClass: "user both: objectClass shadowAccount|" +
+			"user shadow: objectClass sambaSamAccount, shadowAccount|" +
+			"group win: objectClass sambaGroupMapping",
+		HygieneUnsupportedClass: "user both: objectClass eduPerson",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("findings = %q", got)
+	}
+	for code := range want {
+		if got[code] != want[code] {
+			t.Errorf("%s: got %q, want %q", code, got[code], want[code])
+		}
+	}
+}

@@ -7,6 +7,15 @@ The topmost section here becomes the body of the GitHub release, so anything an
 operator has to *do* before upgrading belongs in an **Upgrading** block at the top
 of it.
 
+## Unreleased
+
+### Added
+
+- **The hygiene report lists object classes that cannot be edited here.** Users and
+  groups carrying a class whose tab the configuration hides (`shadowAccount` left
+  out of `LDAPWARDEN_USERS_OBJECTS`, say) are reported as `hidden_object_class`;
+  those with a class the app has no form for, as `unsupported_object_class`.
+
 ## 2026.12.24.155649 — 2026-12-24
 
 ### Added

@@ -15,8 +15,9 @@ export const Route = createFileRoute('/admin/hygiene')({
   component: HygienePage,
 })
 
-// What each finding means. Every one of them is a reference the directory does
-// not keep consistent by itself (see "Directory Semantics" in CLAUDE.md).
+// What each finding means: references the directory does not keep consistent by
+// itself (see "Directory Semantics" in CLAUDE.md), and object classes no page
+// here can edit.
 const FINDINGS: Record<string, { title: string; description: string }> = {
   duplicate_uid_number: {
     title: 'Accounts sharing a uidNumber',
@@ -73,6 +74,16 @@ const FINDINGS: Record<string, { title: string; description: string }> = {
     description:
       'The account\'s gidNumber matches no group here. Fine when it is a group defined locally on the hosts (users, 100); otherwise files are created with a group nobody can name.',
   },
+  hidden_object_class: {
+    title: 'Entries with object classes hidden by the configuration',
+    description:
+      'The app can edit these classes, but this deployment does not show their tab, so the attributes are on the entry and nobody sees them here. Add the class to LDAPWARDEN_USERS_OBJECTS or LDAPWARDEN_GROUPS_OBJECTS (or to the objectClasses of the collection), or remove it from the entries if nothing uses it.',
+  },
+  unsupported_object_class: {
+    title: 'Entries with object classes this app cannot edit',
+    description:
+      'There is no form for these classes: their attributes can only be read and changed with another LDAP tool. Fine when another application owns them.',
+  },
 }
 
 const DETAIL_ROUTES = {
@@ -118,7 +129,7 @@ function HygienePage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Directory hygiene"
-        description="References by name or number that the directory does not keep consistent, and that this app could not have prevented — they were written by another tool, or before it checked."
+        description="References by name or number that the directory does not keep consistent, and that this app could not have prevented — they were written by another tool, or before it checked. Also lists the object classes that cannot be edited from here."
       >
         <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={`h-4 w-4 mr-1 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -161,7 +172,7 @@ function HygienePage() {
               {report.findings.length === 0 ? (
                 <p className="flex items-center gap-2 text-sm text-success">
                   <CheckCircle className="h-4 w-4" aria-hidden="true" />
-                  Every reference resolves.
+                  Every reference resolves, and every object class of users and groups can be edited here.
                 </p>
               ) : (
                 <div className="space-y-2">
